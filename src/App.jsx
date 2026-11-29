@@ -7,6 +7,8 @@ import Homepage from "./pages/Homepage";
 import LoadingPage from "./pages/LoadingPage";
 import Setup from "./pages/Setup";
 import Settings from "./pages/settings";
+import { testConnection } from "./services/api";
+import "./styles/backend-status.css";
 
 function PrivateRoute({ children }) {
   return hasStoredUser() || hasCompletedSetup()
@@ -48,10 +50,27 @@ function getStartupPath() {
 
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
+  const [backendStatus, setBackendStatus] = useState("checking");
 
   useEffect(() => {
     const timer = window.setTimeout(() => setIsLoading(false), 4000);
     return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    testConnection()
+      .then(() => {
+        if (isMounted) setBackendStatus("connected");
+      })
+      .catch(() => {
+        if (isMounted) setBackendStatus("unavailable");
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -71,6 +90,15 @@ export default function App() {
 
   return (
     <>
+      <div
+        className={`backend-status backend-status--${backendStatus}`}
+        role={backendStatus === "unavailable" ? "alert" : "status"}
+        aria-live="polite"
+      >
+        {backendStatus === "checking" && "Connecting to backend..."}
+        {backendStatus === "connected" && "Backend API connected"}
+        {backendStatus === "unavailable" && "Backend API unavailable"}
+      </div>
       <Routes>
         <Route path="/" element={<Navigate to={getStartupPath()} replace />} />
 
