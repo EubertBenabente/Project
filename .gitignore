@@ -21,3 +21,18 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Local secrets and credentials
+**/secrets.json
+**/secrets.*.json
+**/credentials.json
+
+# Certificates and private keys
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Deployment credentials
+*.publishsettings
+**/PublishProfiles/*.pubxml.user
