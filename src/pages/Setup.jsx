@@ -50,6 +50,10 @@ export default function Setup() {
           : startImage;
 
   useEffect(() => {
+    document.documentElement.dataset.theme = theme.toLowerCase();
+  }, [theme]);
+
+  useEffect(() => {
     if (current.field !== "finish") return undefined;
 
     const timer = window.setTimeout(() => {

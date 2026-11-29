@@ -33,6 +33,17 @@ const PAGE_TITLES = {
   gwa: 'GWA Calculator',
 }
 
+function SettingsGearIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fillRule="evenodd"
+        d="M19.14 12.94a7.49 7.49 0 0 0 .06-.94 7.49 7.49 0 0 0-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.28 7.28 0 0 0-1.63-.94l-.36-2.54A.48.48 0 0 0 13.88 2h-3.76a.48.48 0 0 0-.49.41l-.36 2.54a7.28 7.28 0 0 0-1.63.94l-2.39-.96a.48.48 0 0 0-.61.22L2.72 8.47a.48.48 0 0 0 .12.64l2.03 1.58a6.9 6.9 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96a7.28 7.28 0 0 0 1.63.94l.36 2.54a.48.48 0 0 0 .49.41h3.76a.48.48 0 0 0 .49-.41l.36-2.54a7.28 7.28 0 0 0 1.63-.94l2.39.96a.48.48 0 0 0 .61-.22l1.92-3.32a.48.48 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"
+      />
+    </svg>
+  )
+}
+
 function readTaskArray(key) {
   try {
     const saved = JSON.parse(localStorage.getItem(key) || '[]')
@@ -336,18 +347,30 @@ export default function Homepage() {
             </>
           ) : attendanceEnabled && activeNav !== 'study' && activeNav !== 'gwa' ? (
             <div className="topbar-streak">
-              <span>💧</span>
+              <svg className="topbar-streak-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2.5C9.4 6.3 5.2 11 5.2 15.1a6.8 6.8 0 0 0 13.6 0C18.8 11 14.6 6.3 12 2.5Z" fill="currentColor" />
+                <path d="M9 16.5a3 3 0 0 0 3 3" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
               <strong>{streak}</strong>
-              <span style={{ fontSize:11, fontWeight:400, color:'#5a8aaa' }}>streak</span>
+              <span className="topbar-streak-label">streak</span>
             </div>
           ) : null}
           {activeNav !== 'home' && (
             <div style={{ position:'relative' }} ref={settingsRef}>
-              <button className="topbar-btn" onClick={() => setSettingsOpen(o => !o)} title="Settings">⚙️</button>
+              <button
+                className="topbar-btn"
+                type="button"
+                aria-label="Settings"
+                aria-expanded={settingsOpen}
+                onClick={() => setSettingsOpen(o => !o)}
+                title="Settings"
+              >
+                <SettingsGearIcon />
+              </button>
               {settingsOpen && (
                 <div className="settings-dropdown">
                   <button onClick={() => setSettingsOpen(false)}>👤 &nbsp;Profile</button>
-                  <button onClick={() => { setSettingsOpen(false); navigate('/settings') }}>⚙️ &nbsp;Settings</button>
+                  <button onClick={() => { setSettingsOpen(false); navigate('/settings') }}><SettingsGearIcon />Settings</button>
                   <hr />
                   <button className="danger" onClick={handleLogout}>🚪 &nbsp;Sign out</button>
                 </div>
@@ -389,7 +412,7 @@ export default function Homepage() {
               )}
               <div className="home-hero-settings">
                 <button className="home-hero-settings-button" type="button" aria-label="Settings" title="Settings" onClick={() => navigate('/settings')}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13.5 21 14.7l-1.6 2.8-1.9-.8a7.8 7.8 0 0 1-1.6.9l-.3 2h-3.2l-.3-2a7.8 7.8 0 0 1-1.6-.9l-1.9.8L7 14.7l1.6-1.2a7 7 0 0 1 0-1.9L7 10.4l1.6-2.8 1.9.8a7.8 7.8 0 0 1 1.6-.9l.3-2h3.2l.3 2a7.8 7.8 0 0 1 1.6.9l1.9-.8 1.6 2.8-1.6 1.2a7 7 0 0 1 0 1.9ZM14 12a2 2 0 1 0-4 0 2 2 0 0 0 4 0Z" fill="currentColor"/></svg>
+                  <SettingsGearIcon />
                 </button>
               </div>
             </section>
@@ -558,8 +581,8 @@ export default function Homepage() {
                     <div className="home-card-title"><span className="home-section-line" />Verse of the Day</div>
                   </div>
                   <div className="home-card-body">
-                    <p style={{ fontSize:13, color:'#42566a', lineHeight:1.6, fontStyle:'italic', margin:0 }}>{verse.text}</p>
-                    <p style={{ fontSize:11, color:'#8fa0b0', marginTop:8 }}>{verse.ref}</p>
+                    <p className="home-verse-text">{verse.text}</p>
+                    <p className="home-verse-reference">{verse.ref}</p>
                   </div>
                 </div>
               </div>

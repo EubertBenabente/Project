@@ -2,7 +2,7 @@
   min-height: 100svh;
   display: grid;
   place-items: center;
-  background: #eef3f7;
+  background: var(--page-bg);
   font-family: system-ui, "Segoe UI", Roboto, sans-serif;
   color: #18212b;
 }

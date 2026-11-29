@@ -1,0 +1,699 @@
+html[data-theme="dark"] body {
+  background: var(--page-bg);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] :where(
+  .home-page,
+  .te-page,
+  .schedule-page,
+  .schedule-image-page,
+  .study-page,
+  .gwa-page,
+  .settings-page,
+  .setup-page,
+  .page
+) {
+  background-color: var(--page-bg);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .home-page .home-content,
+html[data-theme="dark"] .home-page.tasks-mode .home-content,
+html[data-theme="dark"] .home-page.schedule-mode .home-content.schedule-content {
+  background: var(--page-bg);
+}
+
+html[data-theme="dark"] .home-sidebar {
+  background: #09172b;
+  border-right: 1px solid var(--border-color);
+}
+
+html[data-theme="dark"] .home-sidebar-brand,
+html[data-theme="dark"] .home-sidebar-footer {
+  border-color: var(--border-color);
+}
+
+html[data-theme="dark"] .home-nav-item {
+  color: #a7b8cc;
+}
+
+html[data-theme="dark"] .home-nav-item:hover,
+html[data-theme="dark"] .home-nav-item.active {
+  background: #172b43;
+  color: #f3f7fc;
+}
+
+html[data-theme="dark"] .home-nav-item.active {
+  border-left-color: var(--accent-color);
+}
+
+html[data-theme="dark"] .home-nav-item .nav-icon {
+  background: #1d3047;
+}
+
+html[data-theme="dark"] .home-topbar:not(.home-topbar-themed) {
+  border-color: var(--border-color);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .home-topbar-left h1,
+html[data-theme="dark"] .home-card-title,
+html[data-theme="dark"] .home-card-count {
+  color: var(--accent-color);
+}
+
+html[data-theme="dark"] .home-topbar-left p,
+html[data-theme="dark"] .home-class-info .schedule-time,
+html[data-theme="dark"] .home-class-meta,
+html[data-theme="dark"] .schedule-info .schedule-time,
+html[data-theme="dark"] .home-note-text span,
+html[data-theme="dark"] .home-card .home-empty p {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .home-topbar-themed::after,
+html[data-theme="dark"] .schedule-banner::after {
+  background: linear-gradient(180deg, var(--app-header-fade) 0%, rgba(12, 23, 40, 0) 100%);
+}
+
+html[data-theme="dark"] .home-page.home-mode .home-card,
+html[data-theme="dark"] .home-page.home-mode .home-classes-card,
+html[data-theme="dark"] .home-page.home-mode .home-note,
+html[data-theme="dark"] .settings-dropdown,
+html[data-theme="dark"] .home-quick-action span {
+  border: 1px solid var(--border-color);
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+html[data-theme="dark"] .home-page.home-mode .home-today {
+  background: linear-gradient(118deg, #123f70 0%, #1263a5 100%);
+  box-shadow: 0 8px 22px rgba(0, 30, 66, 0.32);
+}
+
+html[data-theme="dark"] .home-page.home-mode .home-note:hover,
+html[data-theme="dark"] .settings-dropdown button:hover {
+  background: var(--surface-muted);
+}
+
+html[data-theme="dark"] .home-note-icon,
+html[data-theme="dark"] .stat-box,
+html[data-theme="dark"] .home-empty,
+html[data-theme="dark"] .home-page.home-mode .home-empty {
+  border-color: var(--border-color);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .home-note-text strong,
+html[data-theme="dark"] .task-name,
+html[data-theme="dark"] .schedule-info .schedule-name,
+html[data-theme="dark"] .home-class-info .schedule-name,
+html[data-theme="dark"] .settings-dropdown button {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .home-task-item,
+html[data-theme="dark"] .schedule-item,
+html[data-theme="dark"] .home-class-item {
+  border-color: var(--border-color);
+}
+
+html[data-theme="dark"] .task-due,
+html[data-theme="dark"] .stat-box .stat-label,
+html[data-theme="dark"] .home-empty {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .topbar-streak {
+  background: #1b3856;
+  color: #d7ecff;
+}
+
+html[data-theme="dark"] .home-mobile-nav {
+  border-color: var(--border-color);
+  background: #101f33;
+}
+
+html[data-theme="dark"] .home-mobile-nav-item {
+  color: #99abc0;
+}
+
+html[data-theme="dark"] .home-mobile-nav-item.active {
+  color: #83c4ff;
+}
+
+html[data-theme="dark"] .home-mobile-nav-item.active span {
+  border-radius: 10px;
+  background: #1b3856;
+}
+
+html[data-theme="dark"] .home-floating-add,
+html[data-theme="dark"] .gwa-floating-add,
+html[data-theme="dark"] .study-floating-add {
+  background: #2489df;
+  box-shadow: 0 8px 22px rgba(0, 73, 142, 0.4);
+}
+
+html[data-theme="dark"] .home-floating-add:hover,
+html[data-theme="dark"] .gwa-floating-add:hover,
+html[data-theme="dark"] .study-floating-add:hover {
+  background: #3b9df0;
+}
+
+html[data-theme="dark"] .schedule-page,
+html[data-theme="dark"] .schedule-image-page,
+html[data-theme="dark"] .te-page,
+html[data-theme="dark"] .study-page,
+html[data-theme="dark"] .gwa-page {
+  background: var(--page-bg);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .schedule-board,
+html[data-theme="dark"] .schedule-month-cell,
+html[data-theme="dark"] .schedule-image-preview,
+html[data-theme="dark"] .schedule-dialog,
+html[data-theme="dark"] .te-item-card,
+html[data-theme="dark"] .te-history-card,
+html[data-theme="dark"] .te-checklist-item,
+html[data-theme="dark"] .te-modal,
+html[data-theme="dark"] .te-classroom-dialog,
+html[data-theme="dark"] .study-upload-dialog,
+html[data-theme="dark"] .study-quiz-dialog,
+html[data-theme="dark"] .study-reviewer-dialog,
+html[data-theme="dark"] .study-generate-dialog,
+html[data-theme="dark"] .study-browse-panel,
+html[data-theme="dark"] .gwa-summary,
+html[data-theme="dark"] .gwa-subjects-panel,
+html[data-theme="dark"] .gwa-subject-card,
+html[data-theme="dark"] .gwa-modal,
+html[data-theme="dark"] .gwa-calculator-modal {
+  border-color: var(--border-color);
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+html[data-theme="dark"] .schedule-month-day-name,
+html[data-theme="dark"] .schedule-month-cell.outside,
+html[data-theme="dark"] .schedule-column-heading.schedule-time-heading,
+html[data-theme="dark"] .schedule-time-column,
+html[data-theme="dark"] .schedule-day-column,
+html[data-theme="dark"] .te-group-icon,
+html[data-theme="dark"] .te-empty-icon,
+html[data-theme="dark"] .te-empty-smile,
+html[data-theme="dark"] .te-choose-option,
+html[data-theme="dark"] .te-row-btn,
+html[data-theme="dark"] .te-toggle-row,
+html[data-theme="dark"] .te-category-row,
+html[data-theme="dark"] .te-quick-chip,
+html[data-theme="dark"] .te-calendar,
+html[data-theme="dark"] .te-cal-day,
+html[data-theme="dark"] .te-duration-btn,
+html[data-theme="dark"] .te-day-chip,
+html[data-theme="dark"] .te-preset-chip,
+html[data-theme="dark"] .te-btn-cancel,
+html[data-theme="dark"] .schedule-month-heading button,
+html[data-theme="dark"] .schedule-dialog input:not([type="checkbox"]),
+html[data-theme="dark"] .schedule-dialog select,
+html[data-theme="dark"] .gwa-subjects-panel > header,
+html[data-theme="dark"] .gwa-subject-card > strong,
+html[data-theme="dark"] .gwa-calculator-header button,
+html[data-theme="dark"] .gwa-calculator-row input,
+html[data-theme="dark"] .study-create-option,
+html[data-theme="dark"] .study-quiz-upload,
+html[data-theme="dark"] .study-quiz-options button {
+  border-color: var(--border-color);
+  background-color: var(--surface-muted);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .schedule-column-heading {
+  color: #f3f7fc;
+}
+
+html[data-theme="dark"] .schedule-column-heading.schedule-time-heading {
+  color: #d7e2ee;
+}
+
+html[data-theme="dark"] .schedule-week,
+html[data-theme="dark"] .schedule-month-grid,
+html[data-theme="dark"] .schedule-week,
+html[data-theme="dark"] .schedule-month-cell,
+html[data-theme="dark"] .schedule-month-day-name,
+html[data-theme="dark"] .schedule-column-heading,
+html[data-theme="dark"] .schedule-time-column,
+html[data-theme="dark"] .schedule-day-column,
+html[data-theme="dark"] .gwa-subjects-panel > header,
+html[data-theme="dark"] .gwa-subject-card,
+html[data-theme="dark"] .gwa-calculator-header,
+html[data-theme="dark"] .te-item-card,
+html[data-theme="dark"] .te-history-card {
+  border-color: var(--border-color);
+}
+
+html[data-theme="dark"] .schedule-time-column {
+  background: repeating-linear-gradient(to bottom, #142338 0, #142338 35px, #2a3c53 35px, #2a3c53 36px);
+}
+
+html[data-theme="dark"] .schedule-day-column {
+  background: repeating-linear-gradient(to bottom, #182a40 0, #182a40 35px, #2a3c53 35px, #2a3c53 36px);
+}
+
+html[data-theme="dark"] :where(
+  .schedule-hour-label,
+  .schedule-month-heading h2,
+  .schedule-month-day-name,
+  .schedule-month-cell > strong,
+  .schedule-month-cell > small,
+  .schedule-edit-hint,
+  .te-item-name,
+  .te-history-name,
+  .te-history-date,
+  .te-group-label,
+  .te-empty h3,
+  .te-form-heading,
+  .te-choose-option-text strong,
+  .te-row-btn-label,
+  .te-toggle-label,
+  .te-time-label strong,
+  .te-checklist-name,
+  .te-detail-row strong,
+  .te-detail-row span,
+  .study-uploader h2,
+  .study-upload-dialog h2,
+  .study-quiz-header h2,
+  .study-reviewer-header h2,
+  .study-generate-header h2,
+  .study-create-option strong,
+  .study-quiz-field,
+  .study-quiz-field legend,
+  .study-quiz-field > span,
+  .study-file-name,
+  .study-browse-panel p,
+  .gwa-empty h2,
+  .gwa-summary,
+  .gwa-subject-card h2,
+  .gwa-calculator-header h2,
+  .gwa-modal h2
+) {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] :where(
+  .schedule-hour-label,
+  .schedule-month-cell > small,
+  .schedule-month-empty,
+  .schedule-edit-hint,
+  .te-item-meta,
+  .te-history-meta,
+  .te-swipe-hint,
+  .te-group-next,
+  .te-choose-option-text span,
+  .te-row-btn-sub,
+  .te-toggle-sub,
+  .te-category-label,
+  .te-duration-sub,
+  .te-time-label span,
+  .te-empty p,
+  .te-form-title,
+  .study-uploader p,
+  .study-uploader .study-upload-hint,
+  .study-create-subtitle,
+  .study-create-option small,
+  .study-quiz-header p,
+  .study-reviewer-drop small,
+  .study-reviewer-samples p,
+  .study-reviewer-samples button,
+  .study-generate-reviewer,
+  .gwa-empty p,
+  .gwa-summary small,
+  .gwa-subject-card p,
+  .gwa-calculator-header p
+) {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .schedule-month-day-name {
+  background: #1d3047;
+}
+
+html[data-theme="dark"] .te-group-icon {
+  color: #b7d9f6;
+}
+
+html[data-theme="dark"] .te-item-card,
+html[data-theme="dark"] .te-history-card,
+html[data-theme="dark"] .te-checklist-item,
+html[data-theme="dark"] .te-choose-option,
+html[data-theme="dark"] .te-row-btn,
+html[data-theme="dark"] .te-toggle-row,
+html[data-theme="dark"] .te-category-row,
+html[data-theme="dark"] .te-quick-chip,
+html[data-theme="dark"] .te-cal-day,
+html[data-theme="dark"] .te-duration-btn,
+html[data-theme="dark"] .te-day-chip,
+html[data-theme="dark"] .te-preset-chip,
+html[data-theme="dark"] .te-btn-cancel {
+  border-color: var(--border-color);
+  background: var(--surface-muted);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .te-cal-day.today,
+html[data-theme="dark"] .te-quick-chip.active,
+html[data-theme="dark"] .te-day-chip.active,
+html[data-theme="dark"] .te-preset-chip.active {
+  border-color: #338edc;
+  background: #1767a6;
+  color: #fff;
+}
+
+html[data-theme="dark"] .te-item-check,
+html[data-theme="dark"] .te-checklist-cb,
+html[data-theme="dark"] .task-check {
+  border-color: #55718e;
+}
+
+html[data-theme="dark"] .te-detail-row span {
+  color: #dce8f4;
+}
+
+html[data-theme="dark"] .te-item-delete,
+html[data-theme="dark"] .te-history-delete {
+  background: #402b38;
+  color: #ffabb7;
+}
+
+html[data-theme="dark"] .te-modal :where(h1, h2, h3, label, p, span),
+html[data-theme="dark"] .te-classroom-dialog :where(h1, h2, h3, label, p, span) {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .te-modal .te-choose-title,
+html[data-theme="dark"] .te-modal .te-form-title {
+  color: #ffd18b;
+}
+
+html[data-theme="dark"] .te-modal .te-row-btn-sub,
+html[data-theme="dark"] .te-modal .te-toggle-sub,
+html[data-theme="dark"] .te-modal .te-time-label span,
+html[data-theme="dark"] .te-modal .te-category-label,
+html[data-theme="dark"] .te-modal .te-duration-sub {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .te-checklist-name.done,
+html[data-theme="dark"] .task-name.done {
+  color: #8293a8;
+}
+
+html[data-theme="dark"] .study-file-name {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .study-upload-dialog,
+html[data-theme="dark"] .study-quiz-dialog,
+html[data-theme="dark"] .study-reviewer-dialog,
+html[data-theme="dark"] .study-generate-dialog {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .study-reviewer-file strong,
+html[data-theme="dark"] .study-generate-file strong,
+html[data-theme="dark"] .study-create-option > span:last-child {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .gwa-cancel,
+html[data-theme="dark"] .gwa-calculator-header button,
+html[data-theme="dark"] .gwa-calculator-actions .gwa-calculator-add,
+html[data-theme="dark"] .gwa-calculator-actions .gwa-reset {
+  border-color: var(--border-color);
+  background: var(--surface-muted);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .home-verse-text {
+  color: #d7e3ef;
+}
+
+html[data-theme="dark"] .home-verse-reference {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .schedule-dialog input:not([type="checkbox"]),
+html[data-theme="dark"] .schedule-dialog select,
+html[data-theme="dark"] .gwa-modal input,
+html[data-theme="dark"] .gwa-calculator-row input,
+html[data-theme="dark"] .te-name-input,
+html[data-theme="dark"] .te-time-input,
+html[data-theme="dark"] .te-category-select,
+html[data-theme="dark"] .study-quiz-upload,
+html[data-theme="dark"] .study-quiz-options button,
+html[data-theme="dark"] .setup-field input,
+html[data-theme="dark"] .input {
+  border-color: var(--border-color);
+  background: var(--surface-muted);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .study-create-option:hover,
+html[data-theme="dark"] .study-quiz-options button.active {
+  border-color: var(--accent-color);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .study-reviewer-drop {
+  border-color: #47627e;
+  background: #1a2e47;
+  color: #d9e8f8;
+}
+
+html[data-theme="dark"] .study-reviewer-cloud {
+  background: #263d58;
+  color: var(--accent-color);
+}
+
+html[data-theme="dark"] .gwa-calculator-row input:focus,
+html[data-theme="dark"] .schedule-dialog input:focus,
+html[data-theme="dark"] .schedule-dialog select:focus,
+html[data-theme="dark"] .setup-field input:focus,
+html[data-theme="dark"] .input:focus {
+  border-color: var(--accent-color);
+  background: var(--surface-raised);
+}
+
+html[data-theme="dark"] .gwa-subjects-panel > header strong,
+html[data-theme="dark"] .gwa-subjects-panel > header span,
+html[data-theme="dark"] .gwa-subject-card > strong,
+html[data-theme="dark"] .gwa-modal label,
+html[data-theme="dark"] .gwa-calculator-columns span {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .gwa-summary {
+  background: linear-gradient(135deg, #172b42, #1a3653);
+}
+
+html[data-theme="dark"] .gwa-champion,
+html[data-theme="dark"] .gwa-calculator-result {
+  border-color: #275b48;
+  background: #173a32;
+  color: #9de3bd;
+}
+
+html[data-theme="dark"] .settings-page {
+  background: var(--page-bg);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .settings-card {
+  border-color: var(--border-color);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+html[data-theme="dark"] .settings-row + .settings-row {
+  border-color: var(--border-color);
+}
+
+html[data-theme="dark"] .settings-row-copy strong {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .settings-row-copy small,
+html[data-theme="dark"] .settings-section h2,
+html[data-theme="dark"] .settings-account p {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .settings-row:hover {
+  background: var(--surface-muted);
+}
+
+html[data-theme="dark"] .setup-page,
+html[data-theme="dark"] .page {
+  background: var(--page-bg);
+  color: var(--text-primary);
+  --auth-accent: #72bcff;
+  --auth-accent-hover: #4ea8f4;
+  --auth-accent-soft: rgba(114, 188, 255, 0.15);
+  --auth-accent-shadow: rgba(0, 0, 0, 0.28);
+  --auth-focus-shadow: rgba(114, 188, 255, 0.18);
+  --auth-hover-shadow: rgba(41, 143, 222, 0.35);
+}
+
+html[data-theme="dark"] .setup-card,
+html[data-theme="dark"] .card {
+  border-color: var(--border-color);
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme="dark"] .setup-content h1,
+html[data-theme="dark"] .title,
+html[data-theme="dark"] .setup-field,
+html[data-theme="dark"] .label,
+html[data-theme="dark"] .setup-reminder-label {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .setup-description,
+html[data-theme="dark"] .subtitle,
+html[data-theme="dark"] .foot {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .setup-header,
+html[data-theme="dark"] .setup-footer {
+  background: #101f33;
+}
+
+html[data-theme="dark"] .setup-back,
+html[data-theme="dark"] .setup-theme-options button,
+html[data-theme="dark"] .setup-options button,
+html[data-theme="dark"] .setup-routines button,
+html[data-theme="dark"] .setup-schedule-options button,
+html[data-theme="dark"] .setup-notification-list button,
+html[data-theme="dark"] .setup-reminder-cards > button,
+html[data-theme="dark"] .setup-alert-list button {
+  border-color: var(--border-color);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .setup-theme-options button.selected,
+html[data-theme="dark"] .setup-options button.selected,
+html[data-theme="dark"] .setup-routines button.selected,
+html[data-theme="dark"] .setup-schedule-options button.selected,
+html[data-theme="dark"] .setup-notification-list button.selected {
+  border-color: var(--accent-color);
+  background: var(--accent-soft);
+  color: #a7d6ff;
+}
+
+html[data-theme="dark"] .setup-field input,
+html[data-theme="dark"] .input {
+  color-scheme: dark;
+}
+
+html[data-theme="dark"] .page .brand {
+  background-image: var(--app-header-background);
+}
+
+html[data-theme="dark"] .error {
+  border-color: #6a3545;
+  background: #3b202d;
+  color: #ffb8c5;
+}
+
+html[data-theme="dark"] .loading-page {
+  background: #0334d6;
+}
+
+html[data-theme="dark"] .page .input::placeholder,
+html[data-theme="dark"] .setup-field input::placeholder,
+html[data-theme="dark"] .gwa-calculator-row input::placeholder {
+  color: #8294aa;
+}
+
+html[data-theme] :where(
+  .home-page,
+  .home-card,
+  .home-note,
+  .home-mobile-nav,
+  .settings-page,
+  .settings-card,
+  .setup-page,
+  .setup-card,
+  .page,
+  .card,
+  .te-page,
+  .te-item-card,
+  .schedule-page,
+  .schedule-board,
+  .study-page,
+  .study-upload-dialog,
+  .gwa-page,
+  .gwa-calculator-modal
+) {
+  font-family: var(--sans);
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-card,
+  .home-note,
+  .settings-card,
+  .settings-row,
+  .te-item-card,
+  .gwa-subjects-panel {
+    transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  }
+}
+
+:root {
+  --app-header-content-top: 40px;
+  --app-header-inline-padding: 32px;
+}
+
+@media (max-width: 600px) {
+  :root {
+    --app-header-content-top: 47px;
+    --app-header-inline-padding: 16px;
+  }
+}
+
+html:not([data-theme="dark"]) .home-page .home-topbar-left h1,
+html:not([data-theme="dark"]) .home-page .home-topbar-left p,
+html:not([data-theme="dark"]) .home-page.home-mode .home-hero-brand,
+html:not([data-theme="dark"]) .home-page.home-mode .home-speech,
+html:not([data-theme="dark"]) .home-page.home-mode .home-speech strong,
+html:not([data-theme="dark"]) .home-page.home-mode .home-speech span,
+html:not([data-theme="dark"]) .home-page.home-mode .home-speech small,
+html:not([data-theme="dark"]) .schedule-heading h1,
+html:not([data-theme="dark"]) .settings-hero h1,
+html:not([data-theme="dark"]) .settings-hero p,
+html:not([data-theme="dark"]) .schedule-image-header h1,
+html:not([data-theme="dark"]) .schedule-image-header p,
+html:not([data-theme="dark"]) .te-hero-title h2,
+html:not([data-theme="dark"]) .te-hero-title p {
+  color: #09172b;
+  opacity: 1;
+}
+
+html:not([data-theme="dark"]) .schedule-semester {
+  background: rgba(255, 255, 255, 0.82);
+  color: #09172b;
+}
+
+html:not([data-theme="dark"]) .schedule-semester span {
+  color: #09172b;
+}

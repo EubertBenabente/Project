@@ -5,7 +5,7 @@
 .home-page.schedule-mode .home-content.schedule-content {
   margin-top: 0;
   padding: 0;
-  background: #f7f8fa;
+  background: var(--page-bg);
 }
 
 html.schedule-scrollbar-hidden,
@@ -21,7 +21,7 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
 
 .schedule-page {
   min-height: 100svh;
-  background: #f7f8fa;
+  background: var(--page-bg);
   color: #173a56;
   font-family: system-ui, "Segoe UI", Roboto, sans-serif;
 }
@@ -29,21 +29,21 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
 .schedule-image-page {
   min-height: 100svh;
   padding-bottom: 30px;
-  background: #f7f8fa;
+  background: var(--page-bg);
   color: #173a56;
   font-family: system-ui, "Segoe UI", Roboto, sans-serif;
 }
 
 .schedule-image-header {
   display: flex;
-  min-height: 94px;
-  align-items: center;
+  min-height: var(--app-page-header-height);
+  align-items: flex-start;
   gap: 12px;
   background-color: #1d5e98;
   background-image: var(--app-header-background);
   background-position: center 35%;
   background-size: cover;
-  padding: 18px 16px;
+  padding: var(--app-header-content-top) var(--app-header-inline-padding);
   color: #fff;
 }
 
@@ -162,7 +162,7 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
   background-image: var(--app-header-background);
   background-position: center 35%;
   background-size: cover;
-  padding: 47px 20px 12px;
+  padding: var(--app-header-content-top) var(--app-header-inline-padding) 12px;
 }
 
 .schedule-banner::after {
@@ -181,8 +181,8 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  max-width: 1060px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
 }
 
 .schedule-heading h1 {
@@ -647,7 +647,10 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
     padding: 0 0 70px;
   }
 
-  .schedule-banner { min-height: var(--app-page-header-height); padding: 47px 20px 12px; }
+  .schedule-banner {
+    min-height: var(--app-page-header-height);
+    padding: var(--app-header-content-top) var(--app-header-inline-padding) 12px;
+  }
   .schedule-actions { gap: 10px; }
   .schedule-icon-button { width: 27px; height: 28px; }
   .schedule-icon-button svg { width: 23px; height: 23px; }
@@ -670,7 +673,7 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
 @media (min-width: 861px) {
   .schedule-banner {
     min-height: var(--app-page-header-height);
-    padding: 40px 30px 16px;
+    padding: var(--app-header-content-top) var(--app-header-inline-padding) 16px;
   }
 
   .schedule-heading h1 { font-size: 22px; }

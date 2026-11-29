@@ -64,6 +64,16 @@ export default function Register() {
     <div className="page auth-blue">
       <div className="card">
         <div className="brand">
+          <button
+            type="button"
+            className="auth-back"
+            aria-label="Go back"
+            onClick={() => navigate(-1)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19 12H5m0 0 7-7m-7 7 7 7" />
+            </svg>
+          </button>
           <span className="brandIcon">🎓</span>
           <span className="brandName">Skwela Ta</span>
         </div>

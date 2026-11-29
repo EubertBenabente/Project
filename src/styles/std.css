@@ -21,7 +21,7 @@
   display: grid;
   place-items: center;
   margin: -28px -36px;
-  background: #fff;
+  background: var(--page-bg);
   color: #1d3547;
   font-family: system-ui, "Segoe UI", Roboto, sans-serif;
 }
@@ -902,17 +902,17 @@
   justify-content: center;
   border: 0;
   border-radius: 50%;
-  background: #a000d6;
+  background: linear-gradient(145deg, #1689e5, #0869c3);
   color: #fff;
   font-size: 28px;
   line-height: 1;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(160,0,214,0.3);
+  box-shadow: 0 6px 18px rgba(8,120,209,0.3);
   transition: background 0.15s, transform 0.15s;
 }
 
 .study-floating-add:hover {
-  background: #8500b3;
+  background: linear-gradient(145deg, #2c9af0, #0871cb);
   transform: scale(1.07);
 }
 

@@ -211,6 +211,7 @@ export default function GwaCalculato() {
                     min="0.5"
                     step="0.5"
                     value={subject.units}
+                    placeholder="Units"
                     onChange={(event) => updateDraftSubject(subject.id, "units", event.target.value)}
                   />
                   <input
@@ -221,7 +222,7 @@ export default function GwaCalculato() {
                     step="0.01"
                     value={subject.grade}
                     onChange={(event) => updateDraftSubject(subject.id, "grade", event.target.value)}
-                    placeholder="1.4"
+                    placeholder="Grade"
                   />
                   <button
                     type="button"

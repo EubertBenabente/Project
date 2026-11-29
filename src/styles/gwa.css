@@ -15,11 +15,12 @@
 .gwa-page {
   position: relative;
   z-index: 21;
-  min-height: calc(100svh - var(--app-page-header-height) - 28px);
+  min-width: 0;
+  min-height: calc(100svh - var(--app-page-header-height));
   display: grid;
   place-items: center;
   margin: -28px -36px;
-  background: #fff;
+  background: var(--page-bg);
   color: #1d3547;
   font-family: system-ui, "Segoe UI", Roboto, sans-serif;
 }
@@ -27,6 +28,7 @@
 .gwa-empty {
   display: flex;
   width: 100%;
+  max-width: 100%;
   min-height: 100%;
   flex-direction: column;
   align-items: center;
@@ -34,7 +36,6 @@
   padding: 32px 20px;
   text-align: center;
   box-sizing: border-box;
-  transform: translateY(-24px);
 }
 
 .gwa-empty > svg {
@@ -86,22 +87,23 @@
   justify-content: center;
   border: 0;
   border-radius: 50%;
-  background: #16a500;
+  background: linear-gradient(145deg, #1689e5, #0869c3);
   color: #fff;
   font-size: 28px;
   line-height: 1;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(22,165,0,0.28);
+  box-shadow: 0 6px 18px rgba(8,120,209,0.3);
   transition: background 0.15s, transform 0.15s;
 }
 
-.gwa-floating-add:hover { background: #128800; transform: scale(1.07); }
+.gwa-floating-add:hover { background: linear-gradient(145deg, #2c9af0, #0871cb); transform: scale(1.07); }
 
 .gwa-subjects {
   align-self: start;
+  justify-self: center;
   width: min(560px, calc(100% - 32px));
   padding: 2px 0 20px;
-  transform: translateY(-48px);
+  min-width: 0;
 }
 
 .gwa-summary {
@@ -127,6 +129,7 @@
 
 .gwa-summary-main {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -177,6 +180,7 @@
 
 .gwa-subjects-panel > header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid #edf1f5;
@@ -208,7 +212,7 @@
 }
 
 .gwa-subject-card:last-child { border-bottom: 0; }
-.gwa-subject-card h2 { overflow: hidden; margin: 0 0 3px; color: #26394d; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.gwa-subject-card h2 { overflow-wrap: anywhere; margin: 0 0 3px; color: #26394d; font-size: 10px; font-weight: 600; }
 .gwa-subject-card p { margin: 0; color: #90a0b0; font-size: 8px; }
 .gwa-subject-card > strong { border-radius: 999px; background: #f0f4f8; padding: 4px 8px; color: #344b61; font-size: 9px; }
 
@@ -221,6 +225,7 @@
   padding: 16px;
   background: rgba(15, 30, 48, 0.48);
   backdrop-filter: blur(5px);
+  overflow: auto;
 }
 
 .gwa-modal {
@@ -257,7 +262,9 @@
 .gwa-calculator-modal {
   width: min(620px, 100%);
   max-height: calc(100svh - 32px);
+  min-width: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid #e8eef5;
   border-radius: 20px;
   background: #fff;
@@ -269,11 +276,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   position: relative;
   border-bottom: 1px solid #edf1f5;
   padding-bottom: 16px;
   margin-bottom: 18px;
 }
+
+.gwa-calculator-header > div { min-width: 0; }
 
 .gwa-calculator-header h2 {
   margin: 0;
@@ -313,7 +323,7 @@
 
 .gwa-calculator-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 100px 100px 36px;
+  grid-template-columns: minmax(0, 1fr) minmax(80px, 100px) minmax(80px, 100px) 36px;
   align-items: center;
   gap: 10px;
 }
@@ -389,6 +399,9 @@
   font-weight: 700;
   cursor: pointer;
   transition: background 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.2;
 }
 
 .gwa-calculator-actions button:hover { transform: translateY(-1px); }
@@ -442,22 +455,45 @@
 }
 
 @media (max-width: 600px) {
-  .gwa-page { min-height: calc(100svh - var(--app-page-header-height) - 58px); margin: -16px -16px 0; }
-  .gwa-floating-add { right: 24px; bottom: 80px; width: 52px; height: 52px; font-size: 28px; }
+  .gwa-page {
+    min-height: calc(100svh - var(--app-page-header-height) - 80px);
+    margin: -16px -16px 0;
+    padding: 16px 0;
+  }
+  .gwa-floating-add {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    width: 52px;
+    height: 52px;
+    font-size: 28px;
+  }
   .gwa-subjects { width: calc(100% - 32px); }
   .gwa-modal-overlay { padding: 10px; }
-  .gwa-calculator-modal { padding: 17px 14px; border-radius: 17px; }
+  .gwa-calculator-modal { max-height: calc(100svh - 20px); padding: 17px 14px; border-radius: 17px; }
   .gwa-calculator-header { margin-bottom: 15px; padding-bottom: 13px; }
   .gwa-calculator-header h2 { font-size: 17px; }
   .gwa-calculator-header p { font-size: 10px; }
-  .gwa-calculator-row { grid-template-columns: minmax(0, 1fr) 64px 72px 28px; gap: 5px; }
-  .gwa-calculator-row input { height: 39px; padding: 0 7px; font-size: 11px; }
-  .gwa-calculator-columns span { padding: 0 3px 2px; font-size: 8px; }
-  .gwa-calculator-row > button { width: 27px; height: 30px; }
-  .gwa-calculator-actions { grid-template-columns: 1fr 1.15fr 0.8fr; gap: 6px; margin-top: 14px; }
-  .gwa-calculator-actions button { min-height: 40px; font-size: 10px; }
+  .gwa-calculator-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+  .gwa-calculator-actions button { min-height: 40px; padding-right: 5px; padding-left: 5px; font-size: 10px; }
   .gwa-calculator-actions .gwa-calculator-add { padding: 0 7px; }
   .gwa-calculator-actions .gwa-reset { padding: 0 8px; }
   .gwa-calculator-result { margin-top: 13px; }
+}
 
+@media (max-width: 480px) {
+  .gwa-calculator-columns { display: none; }
+  .gwa-calculator-row:not(.gwa-calculator-columns) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px;
+    gap: 8px;
+  }
+  .gwa-calculator-row:not(.gwa-calculator-columns) input:first-child { grid-column: 1 / -1; }
+  .gwa-calculator-row input { height: 40px; padding: 0 9px; font-size: 12px; }
+  .gwa-calculator-row > button { width: 30px; height: 32px; }
+}
+
+@media (max-width: 360px) {
+  .gwa-calculator-actions { display: flex; flex-wrap: wrap; }
+  .gwa-calculator-actions .gwa-calculate { order: -1; flex: 1 0 100%; }
+  .gwa-calculator-actions .gwa-calculator-add,
+  .gwa-calculator-actions .gwa-reset { flex: 1 1 0; }
 }

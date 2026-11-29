@@ -105,10 +105,12 @@ export default function Settings() {
               <path d="M19 12H5m0 0 7-7m-7 7 7 7" />
             </svg>
           </button>
+          <div className="settings-heading">
+            <h1>Settings</h1>
+            <p>Manage your account and preferences.</p>
+          </div>
           <img className="settings-logo" src={owlLogo} alt="Eskwela Ta owl" />
         </div>
-        <h1>Settings</h1>
-        <p>Manage your account and preferences.</p>
       </header>
 
       <div className="settings-content">

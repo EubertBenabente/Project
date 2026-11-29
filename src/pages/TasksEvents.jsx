@@ -976,6 +976,9 @@ export default function TasksEvents() {
           </div>
         </div>
 
+      </div>
+
+      <div className="te-controls">
         <div className="te-tabs">
           {['pending','repeats','history','checklist'].map(t => (
             <button
