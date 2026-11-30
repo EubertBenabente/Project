@@ -316,6 +316,63 @@
 
 .gwa-calculator-header button:hover { background: #e8eef5; color: #243b53; }
 
+.gwa-grade-import { margin: 0 0 18px; }
+
+.gwa-modal .gwa-file-upload {
+  position: relative;
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  gap: 13px;
+  border: 1px dashed #b9cee2;
+  border-radius: 12px;
+  background: #f7fbff;
+  padding: 12px 15px;
+  color: #286ba8;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.gwa-file-upload:hover {
+  border-color: #3385d6;
+  background: #eff7ff;
+}
+
+.gwa-file-upload:focus-within {
+  outline: 3px solid rgba(51, 133, 214, 0.2);
+  outline-offset: 2px;
+}
+
+.gwa-file-upload > svg { width: 23px; height: 23px; flex: 0 0 auto; }
+.gwa-file-upload > span { display: grid; min-width: 0; gap: 4px; }
+.gwa-file-upload strong { color: #245c91; font-size: 12px; }
+.gwa-file-upload small { color: #71859a; font-size: 10px; line-height: 1.4; }
+.gwa-file-upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.gwa-file-upload input:disabled { cursor: wait; }
+
+.gwa-upload-progress {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 10px 2px 0;
+  color: #526b82;
+  font-size: 11px;
+}
+
+.gwa-upload-spinner {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border: 2px solid #cfe0f0;
+  border-top-color: #1478cf;
+  border-radius: 50%;
+  animation: gwa-upload-spin 700ms linear infinite;
+}
+
+@keyframes gwa-upload-spin {
+  to { transform: rotate(360deg); }
+}
+
 .gwa-calculator-table {
   display: grid;
   gap: 8px;
@@ -405,7 +462,17 @@
 }
 
 .gwa-calculator-actions button:hover { transform: translateY(-1px); }
-.gwa-calculator-actions { grid-template-columns: auto minmax(120px, 1fr) auto; gap: 10px; }
+.gwa-calculator-actions {
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 1.4fr) minmax(80px, 0.7fr) minmax(120px, 1.2fr);
+  grid-template-areas: "add calculate reset save";
+  align-items: stretch;
+  gap: 10px;
+}
+.gwa-calculator-actions button:disabled { cursor: not-allowed; opacity: 0.58; transform: none; }
+.gwa-calculator-actions .gwa-calculator-add { grid-area: add; }
+.gwa-calculator-actions .gwa-calculate { grid-area: calculate; }
+.gwa-calculator-actions .gwa-reset { grid-area: reset; }
+.gwa-calculator-actions .gwa-save-semester { grid-area: save; }
 .gwa-calculator-actions .gwa-calculator-add {
   border: 1px solid #cfe0f0;
   background: #f7fbff;
@@ -418,6 +485,11 @@
   box-shadow: 0 5px 12px rgba(8, 100, 181, 0.2);
 }
 .gwa-calculator-actions .gwa-calculate:hover { box-shadow: 0 7px 16px rgba(8, 100, 181, 0.27); }
+.gwa-calculator-actions .gwa-save-semester {
+  background: linear-gradient(135deg, #1478cf, #0864b5);
+  box-shadow: 0 5px 12px rgba(8, 100, 181, 0.2);
+}
+.gwa-calculator-actions .gwa-save-semester:hover { box-shadow: 0 7px 16px rgba(8, 100, 181, 0.27); }
 .gwa-calculator-actions .gwa-reset { background: #fff2f1; padding: 0 18px; color: #c94b45; }
 .gwa-calculator-actions .gwa-reset:hover { background: #ffe5e2; }
 
@@ -473,10 +545,19 @@
   .gwa-calculator-header { margin-bottom: 15px; padding-bottom: 13px; }
   .gwa-calculator-header h2 { font-size: 17px; }
   .gwa-calculator-header p { font-size: 10px; }
-  .gwa-calculator-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
-  .gwa-calculator-actions button { min-height: 40px; padding-right: 5px; padding-left: 5px; font-size: 10px; }
+  .gwa-calculator-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "calculate calculate" "add reset" "save save";
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .gwa-calculator-actions button { min-height: 40px; padding-right: 8px; padding-left: 8px; font-size: 11px; }
   .gwa-calculator-actions .gwa-calculator-add { padding: 0 7px; }
   .gwa-calculator-actions .gwa-reset { padding: 0 8px; }
+  .gwa-grade-import { margin-bottom: 15px; }
+  .gwa-modal .gwa-file-upload { gap: 10px; padding: 11px; }
+  .gwa-file-upload strong { font-size: 11px; }
+  .gwa-file-upload small { font-size: 9px; }
   .gwa-calculator-result { margin-top: 13px; }
 }
 
@@ -489,11 +570,4 @@
   .gwa-calculator-row:not(.gwa-calculator-columns) input:first-child { grid-column: 1 / -1; }
   .gwa-calculator-row input { height: 40px; padding: 0 9px; font-size: 12px; }
   .gwa-calculator-row > button { width: 30px; height: 32px; }
-}
-
-@media (max-width: 360px) {
-  .gwa-calculator-actions { display: flex; flex-wrap: wrap; }
-  .gwa-calculator-actions .gwa-calculate { order: -1; flex: 1 0 100%; }
-  .gwa-calculator-actions .gwa-calculator-add,
-  .gwa-calculator-actions .gwa-reset { flex: 1 1 0; }
 }

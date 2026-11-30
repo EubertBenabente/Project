@@ -2,23 +2,186 @@
 const API_BASE_URL = "http://localhost:5000";
 
 export async function apiRequest(endpoint, options = {}) {
+  const token = localStorage.getItem("skwela_token");
+
+  const isFormData =
+    typeof FormData !== "undefined" &&
+    options.body instanceof FormData;
+
+  const headers = {
+    ...(!isFormData && {
+      "Content-Type": "application/json",
+    }),
+    ...(token && {
+      Authorization: `Bearer ${token}`,
+    }),
+    ...options.headers,
+  };
+
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
+    headers,
   });
 
-  const data = await response.json();
+  const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(data.message || "Something went wrong.");
+    const error = new Error(
+      data?.message || "Something went wrong."
+    );
+
+    error.status = response.status;
+    throw error;
   }
 
   return data;
 }
 
+// TEST BACKEND CONNECTION
 export async function testConnection() {
-  return await apiRequest('/api/test');
+  return await apiRequest("/api/test");
+}
+
+// USER PROFILE
+export async function getUserProfile() {
+  return await apiRequest("/api/User/profile");
+}
+
+// GOOGLE CLASSROOM
+export async function getGoogleClassroomStatus() {
+  return await apiRequest("/api/GoogleClassroom/status");
+}
+
+export async function connectGoogleClassroom() {
+  return await apiRequest("/api/GoogleClassroom/connect");
+}
+
+export async function getGoogleClassroomAssignments() {
+  return await apiRequest("/api/GoogleClassroom/assignments");
+}
+
+// STUDY: GENERATE AI QUIZ
+export async function generateAIStudyQuiz({
+  sourceText,
+  format,
+  count,
+  difficulty,
+}) {
+  return await apiRequest("/api/StudyAI/quiz", {
+    method: "POST",
+    body: JSON.stringify({
+      sourceText,
+      format,
+      count,
+      difficulty,
+    }),
+  });
+}
+
+// STUDY: GENERATE AI REVIEWER
+export async function generateAIReviewer(sourceText) {
+  return await apiRequest("/api/StudyAI/reviewer", {
+    method: "POST",
+    body: JSON.stringify({
+      sourceText,
+    }),
+  });
+}
+
+// STUDY: GET UPLOADED FILES
+export async function getStudyFiles() {
+  return await apiRequest("/api/Study/files");
+}
+
+// STUDY: UPLOAD FILE
+export async function uploadStudyFile(file) {
+  const formData = new FormData();
+
+  formData.append("file", file);
+
+  return await apiRequest("/api/Study/upload", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+// STUDY: DOWNLOAD UPLOADED FILE
+export async function downloadStudyFile(id) {
+  const token = localStorage.getItem("skwela_token");
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/Study/files/${id}/download`,
+    {
+      headers: {
+        ...(token && {
+          Authorization: `Bearer ${token}`,
+        }),
+      },
+    }
+  );
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+
+    const error = new Error(
+      data?.message || "Could not download study file."
+    );
+
+    error.status = response.status;
+    throw error;
+  }
+
+  return await response.blob();
+}
+
+// STUDY: DELETE UPLOADED FILE
+export async function deleteStudyFile(id) {
+  return await apiRequest(`/api/Study/files/${id}`, {
+    method: "DELETE",
+  });
+}
+
+// STUDY: GET GENERATED REVIEWERS
+export async function getStudyReviewers() {
+  return await apiRequest("/api/Study/reviewers");
+}
+
+// STUDY: SAVE GENERATED REVIEWER
+export async function saveStudyReviewer(reviewer) {
+  return await apiRequest("/api/Study/reviewers", {
+    method: "POST",
+    body: JSON.stringify(reviewer),
+  });
+}
+
+// STUDY: DELETE GENERATED REVIEWER
+export async function deleteStudyReviewer(id) {
+  return await apiRequest(`/api/Study/reviewers/${id}`, {
+    method: "DELETE",
+  });
+}
+
+// GWA: GET ALL SAVED RECORDS
+export async function getGwaRecords() {
+  return await apiRequest("/api/Gwa");
+}
+
+// GWA: GET ONE SAVED RECORD
+export async function getGwaRecord(id) {
+  return await apiRequest(`/api/Gwa/${id}`);
+}
+
+// GWA: SAVE A GWA RECORD
+export async function saveGwaRecord(record) {
+  return await apiRequest("/api/Gwa", {
+    method: "POST",
+    body: JSON.stringify(record),
+  });
+}
+
+// GWA: DELETE A GWA RECORD
+export async function deleteGwaRecord(id) {
+  return await apiRequest(`/api/Gwa/${id}`, {
+    method: "DELETE",
+  });
 }

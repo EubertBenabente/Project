@@ -1,10 +1,14 @@
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
 using Skwela.API.Data;
+using Skwela.API.Services;
 using System.Text;
 
+DotNetEnv.Env.Load();
 var builder = WebApplication.CreateBuilder(args);
 
 // Register CORS
@@ -18,10 +22,42 @@ builder.Services.AddCors(options =>
     });
 });
 
+// Register Data Protection
+builder.Services.AddDataProtection()
+    .SetApplicationName("Skwela");
+
 // Register controllers and Swagger
 builder.Services.AddControllers();
+builder.Services.AddHttpClient();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Enter your JWT token."
+    });
+
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
+});
 
 // Connect SQL Server
 builder.Services.AddDbContext<SkwelaDbContext>(options =>
@@ -62,6 +98,12 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
+// Register Google token protection service
+builder.Services.AddScoped<GoogleTokenProtectionService>();
+builder.Services.AddScoped<GoogleClassroomService>();
+builder.Services.AddScoped<GeminiScheduleService>();
+builder.Services.AddScoped<GeminiStudyService>();
+builder.Services.AddMemoryCache();
 var app = builder.Build();
 
 // Enable Swagger

@@ -1,205 +1,157 @@
+
 import { useEffect, useRef, useState } from "react";
-import { generateStudyQuiz } from "../utils/generateStudyQuiz.js";
+import {
+  generateAIStudyQuiz,
+  generateAIReviewer,
+  getStudyFiles,
+  uploadStudyFile,
+  downloadStudyFile,
+  deleteStudyFile,
+  getStudyReviewers,
+  saveStudyReviewer,
+  deleteStudyReviewer,
+} from "../services/api.js";
 import { readStudyText } from "../utils/readStudyText.js";
 import "../styles/std.css";
-
-const STUDY_DATABASE_NAME = "skwela-study";
-const STUDY_DATABASE_VERSION = 1;
-const STUDY_STORE_NAME = "library";
-const STUDY_LIBRARY_KEY = "files";
-
-function openStudyDatabase() {
-  return new Promise((resolve, reject) => {
-    if (!window.indexedDB) {
-      reject(new Error("IndexedDB is not available in this browser."));
-      return;
-    }
-
-    const request = window.indexedDB.open(STUDY_DATABASE_NAME, STUDY_DATABASE_VERSION);
-    let settled = false;
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains(STUDY_STORE_NAME)) {
-        request.result.createObjectStore(STUDY_STORE_NAME);
-      }
-    };
-    request.onsuccess = () => {
-      if (settled) {
-        request.result.close();
-        return;
-      }
-      settled = true;
-      request.result.onversionchange = () => request.result.close();
-      resolve(request.result);
-    };
-    request.onerror = () => {
-      if (settled) return;
-      settled = true;
-      reject(request.error || new Error("Could not open study file storage."));
-    };
-    request.onblocked = () => {
-      if (settled) return;
-      settled = true;
-      reject(new Error("Study file storage is blocked by another page."));
-    };
-  });
-}
-
-async function readStudyLibrary() {
-  const database = await openStudyDatabase();
-
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(STUDY_STORE_NAME, "readonly");
-    const request = transaction.objectStore(STUDY_STORE_NAME).get(STUDY_LIBRARY_KEY);
-    let result = { uploadedFiles: [], generatedFiles: [] };
-
-    request.onsuccess = () => {
-      result = request.result || { uploadedFiles: [], generatedFiles: [] };
-    };
-    transaction.oncomplete = () => {
-      database.close();
-      if (!Array.isArray(result.uploadedFiles) || !Array.isArray(result.generatedFiles)) {
-        reject(new Error("Saved study files have an invalid format."));
-        return;
-      }
-      resolve(result);
-    };
-    transaction.onerror = () => {
-      database.close();
-      reject(transaction.error || new Error("Could not read saved study files."));
-    };
-    transaction.onabort = () => {
-      database.close();
-      reject(transaction.error || new Error("Reading saved study files was interrupted."));
-    };
-  });
-}
-
-async function writeStudyLibrary(library) {
-  const database = await openStudyDatabase();
-
-  return new Promise((resolve, reject) => {
-    let transaction;
-    try {
-      transaction = database.transaction(STUDY_STORE_NAME, "readwrite");
-      transaction.objectStore(STUDY_STORE_NAME).put(library, STUDY_LIBRARY_KEY);
-    } catch (error) {
-      database.close();
-      reject(error);
-      return;
-    }
-    transaction.oncomplete = () => {
-      database.close();
-      resolve();
-    };
-    transaction.onerror = () => {
-      database.close();
-      reject(transaction.error || new Error("Could not save study files."));
-    };
-    transaction.onabort = () => {
-      database.close();
-      reject(transaction.error || new Error("Saving study files was interrupted."));
-    };
-  });
-}
 
 export default function Study() {
   const fileInput = useRef(null);
   const quizFileInput = useRef(null);
-  const persistenceWrite = useRef(0);
+
   const [uploadOpen, setUploadOpen] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
   const [reviewerOpen, setReviewerOpen] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
+
   const [files, setFiles] = useState([]);
   const [uploadedFiles, setUploadedFiles] = useState([]);
   const [generatedFiles, setGeneratedFiles] = useState([]);
+
   const [libraryLoading, setLibraryLoading] = useState(true);
-  const [libraryLoaded, setLibraryLoaded] = useState(false);
   const [storageError, setStorageError] = useState("");
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [deletingFileId, setDeletingFileId] = useState(null);
+
   const [activeFile, setActiveFile] = useState(null);
   const [generateProgress, setGenerateProgress] = useState(0);
+
+  const [reviewerGenerating, setReviewerGenerating] = useState(false);
+  const [reviewerError, setReviewerError] = useState("");
+  const [activeReviewer, setActiveReviewer] = useState(null);
+  const [reviewerViewOpen, setReviewerViewOpen] = useState(false);
+
   const [questionFormat, setQuestionFormat] = useState("MCQ");
   const [questionCount, setQuestionCount] = useState("10");
   const [difficulty, setDifficulty] = useState("Moderate");
+
   const [quizSourceFile, setQuizSourceFile] = useState(null);
   const [quizUploadProgress, setQuizUploadProgress] = useState(0);
   const [quizGenerating, setQuizGenerating] = useState(false);
   const [quizError, setQuizError] = useState("");
+
   const [generatedQuiz, setGeneratedQuiz] = useState(null);
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
 
+  // LOAD FILES AND REVIEWERS FROM SKWELADB
   useEffect(() => {
     let isMounted = true;
 
-    readStudyLibrary()
-      .then((library) => {
+    async function loadStudyLibrary() {
+      try {
+        const [backendFiles, backendReviewers] = await Promise.all([
+          getStudyFiles(),
+          getStudyReviewers(),
+        ]);
+
         if (!isMounted) return;
-        setUploadedFiles(library.uploadedFiles);
-        setGeneratedFiles(library.generatedFiles);
-        setLibraryLoaded(true);
-      })
-      .catch((error) => {
+
+        const safeFiles = Array.isArray(backendFiles)
+          ? backendFiles
+          : [];
+
+        const safeReviewers = Array.isArray(backendReviewers)
+          ? backendReviewers
+          : [];
+
+        setUploadedFiles(safeFiles);
+
+        const formattedReviewers = safeReviewers.map((reviewer) => {
+          const sourceFile = safeFiles.find(
+            (file) => file.id === reviewer.studyFileId
+          );
+
+          const sourceName = sourceFile?.fileName || "Unknown source";
+
+          const nameWithoutExtension = sourceName.replace(
+            /\.[^.]+$/,
+            ""
+          );
+
+          return {
+            id: reviewer.id,
+            sourceFileId: reviewer.studyFileId,
+            sourceName,
+            name: `${nameWithoutExtension} Reviewer.pdf`,
+            title: reviewer.title,
+            sections: reviewer.sections,
+            createdAt: reviewer.createdAt,
+          };
+        });
+
+        setGeneratedFiles(formattedReviewers);
+        setStorageError("");
+      } catch (error) {
         if (!isMounted) return;
-        console.error("Could not load saved study files.", error);
-        setStorageError("Saved study files could not be loaded. Changes may not persist.");
-      })
-      .finally(() => {
-        if (isMounted) setLibraryLoading(false);
-      });
+
+        console.error("Could not load study library.", error);
+
+        setStorageError(
+          error.message ||
+          "Study files could not be loaded. Please check your connection."
+        );
+      } finally {
+        if (isMounted) {
+          setLibraryLoading(false);
+        }
+      }
+    }
+
+    loadStudyLibrary();
 
     return () => {
       isMounted = false;
     };
   }, []);
 
+  // SIMULATED PREPARATION PROGRESS FOR SELECTED FILES
   useEffect(() => {
-    if (!libraryLoaded) return undefined;
-
-    const writeId = persistenceWrite.current + 1;
-    persistenceWrite.current = writeId;
-
-    writeStudyLibrary({ uploadedFiles, generatedFiles })
-      .then(() => {
-        if (persistenceWrite.current === writeId) setStorageError("");
-      })
-      .catch((error) => {
-        if (persistenceWrite.current !== writeId) return;
-        console.error("Could not save study files.", error);
-        setStorageError("Study files could not be saved. Check your browser storage settings.");
-      });
-
-    return undefined;
-  }, [libraryLoaded, uploadedFiles, generatedFiles]);
-
-  useEffect(() => {
-    if (!files.some((item) => item.progress < 100)) return undefined;
+    if (!files.some((item) => item.progress < 100)) {
+      return undefined;
+    }
 
     const timer = window.setInterval(() => {
-      setFiles((currentFiles) => currentFiles.map((item) => ({
-        ...item,
-        progress: Math.min(100, item.progress + 10),
-      })));
+      setFiles((currentFiles) =>
+        currentFiles.map((item) => ({
+          ...item,
+          progress: Math.min(100, item.progress + 10),
+        }))
+      );
     }, 100);
 
     return () => window.clearInterval(timer);
   }, [files]);
 
+  // QUIZ FILE PREPARATION PROGRESS
   useEffect(() => {
-    if (!generateOpen || generateProgress >= 100) return undefined;
+    if (!quizSourceFile || quizUploadProgress >= 100) {
+      return undefined;
+    }
 
     const timer = window.setTimeout(() => {
-      setGenerateProgress((progress) => Math.min(100, progress + 5));
-    }, 50);
-
-    return () => window.clearTimeout(timer);
-  }, [generateOpen, generateProgress]);
-
-  useEffect(() => {
-    if (!quizSourceFile || quizUploadProgress >= 100) return undefined;
-
-    const timer = window.setTimeout(() => {
-      setQuizUploadProgress((progress) => Math.min(100, progress + 10));
+      setQuizUploadProgress((progress) =>
+        Math.min(100, progress + 10)
+      );
     }, 80);
 
     return () => window.clearTimeout(timer);
@@ -213,18 +165,27 @@ export default function Study() {
     quizFileInput.current?.click();
   }
 
+  // SELECT QUIZ SOURCE FILE
   function handleQuizFileChange(event) {
     const [file] = Array.from(event.target.files || []);
+
     event.target.value = "";
+
     if (!file) return;
 
     setQuizSourceFile(null);
     setQuizUploadProgress(0);
+    setQuizError("");
+
     const extension = file.name.split(".").pop()?.toLowerCase();
+
     if (!["pdf", "docx", "txt"].includes(extension)) {
-      setQuizError("Choose a PDF, DOCX, or TXT file. Legacy DOC files are not supported.");
+      setQuizError(
+        "Choose a PDF, DOCX, or TXT file. Legacy DOC files are not supported."
+      );
       return;
     }
+
     if (file.size > 25 * 1024 * 1024) {
       setQuizError("Choose a file smaller than 25 MB.");
       return;
@@ -232,9 +193,9 @@ export default function Study() {
 
     setQuizSourceFile(file);
     setQuizUploadProgress(0);
-    setQuizError("");
   }
 
+  // GENERATE AI QUIZ USING GEMINI
   async function handleGenerateQuiz() {
     if (!quizSourceFile) {
       setQuizError("Upload a source file before generating the quiz.");
@@ -243,24 +204,64 @@ export default function Study() {
 
     setQuizGenerating(true);
     setQuizError("");
+
     try {
       const sourceText = await readStudyText(quizSourceFile);
-      const questions = generateStudyQuiz(sourceText, {
+
+      const response = await generateAIStudyQuiz({
+        sourceText,
         format: questionFormat,
         count: Number(questionCount),
         difficulty,
       });
+
+      const questions = response?.data?.questions;
+
+      if (!Array.isArray(questions) || questions.length === 0) {
+        throw new Error(
+          "Gemini returned an invalid quiz. Please try again."
+        );
+      }
+
+      const validQuestions = questions.map((question, index) => {
+        if (
+          !question.prompt ||
+          !Array.isArray(question.options) ||
+          !question.answer ||
+          !question.options.includes(question.answer)
+        ) {
+          throw new Error(
+            `Question ${index + 1} has an invalid format. Please generate the quiz again.`
+          );
+        }
+
+        return {
+          type: question.type || "MCQ",
+          prompt: question.prompt,
+          options: question.options,
+          answer: question.answer,
+          explanation:
+            question.explanation || "No explanation provided.",
+        };
+      });
+
       setGeneratedQuiz({
         sourceName: quizSourceFile.name,
         format: questionFormat,
         difficulty,
-        questions,
+        questions: validQuestions,
       });
+
       setQuizAnswers({});
       setQuizSubmitted(false);
     } catch (error) {
-      console.error("Could not generate the practice quiz.", error);
-      setQuizError(error instanceof Error ? error.message : "Could not generate the practice quiz.");
+      console.error("Could not generate the AI practice quiz.", error);
+
+      setQuizError(
+        error instanceof Error
+          ? error.message
+          : "Could not generate the AI practice quiz."
+      );
     } finally {
       setQuizGenerating(false);
     }
@@ -270,6 +271,7 @@ export default function Study() {
     setQuizSubmitted(true);
   }
 
+  // RESET QUIZ CONFIGURATION
   function resetQuizConfiguration() {
     setGeneratedQuiz(null);
     setQuizSourceFile(null);
@@ -279,120 +281,438 @@ export default function Study() {
     setQuizError("");
   }
 
+  // REVIEWER FILE SELECTION
   function handleFileChange(event) {
     const newFiles = Array.from(event.target.files || []);
-    setFiles((currentFiles) => [
-      ...currentFiles,
-      ...newFiles
-        .filter((file) => !currentFiles.some(
-          (currentItem) =>
-            currentItem.file.name === file.name &&
-            currentItem.file.size === file.size &&
-            currentItem.file.lastModified === file.lastModified,
-        ))
-        .map((file) => ({ file, progress: 0 })),
-    ]);
+
     event.target.value = "";
+
+    const supportedFiles = newFiles.filter((file) => {
+      const extension = file.name.split(".").pop()?.toLowerCase();
+
+      return (
+        ["pdf", "docx", "txt"].includes(extension) &&
+        file.size <= 20 * 1024 * 1024
+      );
+    });
+
+    if (supportedFiles.length !== newFiles.length) {
+      window.alert(
+        "Only PDF, DOCX, and TXT files up to 20 MB are supported."
+      );
+    }
+
+    setFiles((currentFiles) => {
+      const uniqueFiles = supportedFiles.filter(
+        (file) =>
+          !currentFiles.some(
+            (item) =>
+              item.file.name === file.name &&
+              item.file.size === file.size &&
+              item.file.lastModified === file.lastModified
+          )
+      );
+
+      return [
+        ...currentFiles,
+        ...uniqueFiles.map((file) => ({
+          file,
+          progress: 0,
+        })),
+      ];
+    });
   }
 
   function removeFile(fileToRemove) {
-    setFiles((currentFiles) => currentFiles.filter((item) => item.file !== fileToRemove));
+    setFiles((currentFiles) =>
+      currentFiles.filter((item) => item.file !== fileToRemove)
+    );
   }
 
-  function addUploadedFiles() {
-    setUploadedFiles((currentFiles) => [
-      ...currentFiles,
-      ...files
-        .filter(({ file }) => !currentFiles.some((item) =>
-          item.name === file.name &&
-          item.size === file.size &&
-          item.lastModified === file.lastModified,
-        ))
-        .map(({ file }) => file),
-    ]);
-    setFiles([]);
-    setReviewerOpen(false);
+  // UPLOAD SELECTED FILES TO ASP.NET BACKEND
+  async function addUploadedFiles() {
+    if (uploadingFiles || files.length === 0) return;
+
+    setUploadingFiles(true);
+    setStorageError("");
+
+    const uploadedSuccessfully = [];
+
+    try {
+      for (const item of files) {
+        try {
+          const result = await uploadStudyFile(item.file);
+          uploadedSuccessfully.push(result);
+        } catch (error) {
+          console.error(
+            `Could not upload ${item.file.name}.`,
+            error
+          );
+
+          throw new Error(
+            `${item.file.name}: ${error.message}`
+          );
+        }
+      }
+
+      const latestFiles = await getStudyFiles();
+
+      setUploadedFiles(
+        Array.isArray(latestFiles) ? latestFiles : []
+      );
+
+      setFiles([]);
+      setReviewerOpen(false);
+    } catch (error) {
+      setStorageError(`Upload failed. ${error.message}`);
+
+      if (uploadedSuccessfully.length > 0) {
+        try {
+          const latestFiles = await getStudyFiles();
+
+          setUploadedFiles(
+            Array.isArray(latestFiles) ? latestFiles : []
+          );
+        } catch (refreshError) {
+          console.error("Could not refresh uploaded files.", refreshError);
+        }
+      }
+    } finally {
+      setUploadingFiles(false);
+    }
   }
 
+  // OPEN REVIEWER GENERATION
   function openGeneration(file) {
     setActiveFile(file);
+    setActiveReviewer(null);
     setGenerateProgress(0);
+    setReviewerError("");
+    setReviewerGenerating(false);
     setGenerateOpen(true);
   }
 
-  function finishGeneration() {
-    if (!activeFile) return;
+  // GENERATE AND SAVE REVIEWER TO SKWELADB
+  async function handleGenerateReviewer() {
+    if (!activeFile) {
+      setReviewerError("Please select a source file.");
+      return;
+    }
 
-    const nameWithoutExtension = activeFile.name.replace(/\.[^.]+$/, "");
-    setGeneratedFiles((currentFiles) => [
-      ...currentFiles,
-      { source: activeFile, name: `${nameWithoutExtension} Reviewer.pdf` },
-    ]);
-    setGenerateOpen(false);
-    setActiveFile(null);
+    setReviewerGenerating(true);
+    setReviewerError("");
+    setGenerateProgress(10);
+
+    try {
+      const blob = await downloadStudyFile(activeFile.id);
+
+      setGenerateProgress(25);
+
+      const sourceFile = new File(
+        [blob],
+        activeFile.fileName,
+        {
+          type: activeFile.contentType || blob.type,
+        }
+      );
+
+      const sourceText = await readStudyText(sourceFile);
+
+      if (!sourceText || !sourceText.trim()) {
+        throw new Error(
+          "No readable text was found in this document."
+        );
+      }
+
+      setGenerateProgress(45);
+
+      const response = await generateAIReviewer(sourceText);
+      const reviewer = response?.data;
+
+      if (
+        !reviewer ||
+        !reviewer.title ||
+        !Array.isArray(reviewer.sections) ||
+        reviewer.sections.length === 0
+      ) {
+        throw new Error(
+          "Gemini returned an invalid reviewer. Please try again."
+        );
+      }
+
+      const validSections = reviewer.sections.map((section, index) => {
+        if (
+          typeof section.heading !== "string" ||
+          typeof section.content !== "string" ||
+          !section.heading.trim() ||
+          !section.content.trim()
+        ) {
+          throw new Error(
+            `Reviewer section ${index + 1} has invalid content.`
+          );
+        }
+
+        return {
+          heading: section.heading,
+          content: section.content,
+        };
+      });
+
+      setGenerateProgress(75);
+
+      // SAVE REVIEWER TO SKWELADB
+      const savedReviewer = await saveStudyReviewer({
+        title: reviewer.title,
+        studyFileId: activeFile.id,
+        sections: validSections,
+      });
+
+      const nameWithoutExtension = activeFile.fileName.replace(
+        /\.[^.]+$/,
+        ""
+      );
+
+      const generatedReviewer = {
+        id: savedReviewer.id,
+        sourceFileId: savedReviewer.studyFileId,
+        sourceName: activeFile.fileName,
+        name: `${nameWithoutExtension} Reviewer.pdf`,
+        title: savedReviewer.title,
+        sections: savedReviewer.sections,
+        createdAt: savedReviewer.createdAt,
+      };
+
+      setGeneratedFiles((currentFiles) => [
+        generatedReviewer,
+        ...currentFiles,
+      ]);
+
+      setActiveReviewer(generatedReviewer);
+      setGenerateProgress(100);
+      setStorageError("");
+    } catch (error) {
+      console.error("Could not generate or save reviewer.", error);
+
+      setReviewerError(
+        error instanceof Error
+          ? error.message
+          : "Could not generate or save the reviewer."
+      );
+    } finally {
+      setReviewerGenerating(false);
+    }
   }
 
-  function removeUploadedFile(fileToRemove) {
-    setUploadedFiles((currentFiles) => currentFiles.filter((file) => file !== fileToRemove));
+  // OPEN SAVED REVIEWER
+  function openGeneratedReviewer(reviewer) {
+    if (!Array.isArray(reviewer.sections)) {
+      window.alert(
+        "This saved reviewer has invalid content. Please generate it again."
+      );
+      return;
+    }
+
+    setActiveReviewer(reviewer);
+    setReviewerViewOpen(true);
   }
 
-  function removeGeneratedFile(fileToRemove) {
-    setGeneratedFiles((currentFiles) => currentFiles.filter((file) => file !== fileToRemove));
+  // DOWNLOAD REVIEWER AS PDF
+  function downloadReviewer() {
+    if (!activeReviewer) return;
+
+    window.print();
   }
 
+  // DELETE FILE FROM BACKEND
+  async function removeUploadedFile(fileToRemove) {
+    if (deletingFileId !== null) return;
+
+    setDeletingFileId(fileToRemove.id);
+    setStorageError("");
+
+    try {
+      await deleteStudyFile(fileToRemove.id);
+
+      setUploadedFiles((currentFiles) =>
+        currentFiles.filter(
+          (file) => file.id !== fileToRemove.id
+        )
+      );
+
+      if (activeFile?.id === fileToRemove.id) {
+        setActiveFile(null);
+        setGenerateOpen(false);
+      }
+    } catch (error) {
+      console.error("Could not delete study file.", error);
+
+      setStorageError(
+        error.message || "Could not delete the study file."
+      );
+    } finally {
+      setDeletingFileId(null);
+    }
+  }
+
+  // DELETE GENERATED REVIEWER FROM SKWELADB
+  async function removeGeneratedFile(fileToRemove) {
+    try {
+      setStorageError("");
+
+      await deleteStudyReviewer(fileToRemove.id);
+
+      setGeneratedFiles((currentFiles) =>
+        currentFiles.filter(
+          (file) => file.id !== fileToRemove.id
+        )
+      );
+
+      if (activeReviewer?.id === fileToRemove.id) {
+        setActiveReviewer(null);
+        setReviewerViewOpen(false);
+      }
+
+      setStorageError("");
+    } catch (error) {
+      console.error("Could not delete generated reviewer.", error);
+
+      setStorageError(
+        error.message || "Could not delete the generated reviewer."
+      );
+    }
+  }
+
+  // CALCULATE QUIZ SCORE
   const quizScore = generatedQuiz
     ? generatedQuiz.questions.reduce(
-      (score, question, index) => score + (quizAnswers[index] === question.answer ? 1 : 0),
-      0,
-    )
+        (score, question, index) =>
+          score +
+          (quizAnswers[index] === question.answer ? 1 : 0),
+        0
+      )
     : 0;
 
   return (
     <main className="study-page">
-      {storageError && <p className="study-storage-error" role="alert">{storageError}</p>}
+
+      {storageError && (
+        <p className="study-storage-error" role="alert">
+          {storageError}
+        </p>
+      )}
+
       {libraryLoading ? (
-        <div className="study-library-loading" role="status">Loading saved study files...</div>
-      ) : uploadedFiles.length === 0 && generatedFiles.length === 0 ? (
-      <section className="study-uploader" aria-labelledby="study-upload-title">
-        <svg className="study-cloud-icon" viewBox="0 0 96 76" role="img" aria-label="Upload">
-          <path
-            d="M25 62a18 18 0 0 1-2-36 27 27 0 0 1 50-6 21 21 0 0 1 1 42H25Z"
-            fill="currentColor"
+        <div className="study-library-loading" role="status">
+          Loading saved study files...
+        </div>
+      ) : uploadedFiles.length === 0 &&
+        generatedFiles.length === 0 ? (
+
+        <section
+          className="study-uploader"
+          aria-labelledby="study-upload-title"
+        >
+          <svg
+            className="study-cloud-icon"
+            viewBox="0 0 96 76"
+            role="img"
+            aria-label="Upload"
+          >
+            <path
+              d="M25 62a18 18 0 0 1-2-36 27 27 0 0 1 50-6 21 21 0 0 1 1 42H25Z"
+              fill="currentColor"
+            />
+
+            <path
+              d="M48 70V34m0 0L37 45m11-11 11 11"
+              fill="none"
+              stroke="#fff"
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+
+          <h2 id="study-upload-title">
+            Upload a document
+          </h2>
+
+          <p>pdf to ready note/mock question</p>
+
+          <p className="study-upload-hint">
+            Tap the + button to upload docs/pdf file.
+          </p>
+
+          <input
+            ref={fileInput}
+            className="study-file-input"
+            type="file"
+            accept=".pdf,.docx,.txt"
+            multiple
+            onChange={handleFileChange}
+            aria-label="Choose a study document"
           />
-          <path d="M48 70V34m0 0L37 45m11-11 11 11" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <h2 id="study-upload-title">Upload a document</h2>
-        <p>pdf to ready note/mock question</p>
-        <p className="study-upload-hint">Tap the + button to upload docs/pdf file.</p>
-        <input
-          ref={fileInput}
-          className="study-file-input"
-          type="file"
-          accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
-          multiple
-          onChange={handleFileChange}
-          aria-label="Choose a study document"
-        />
-      </section>
+        </section>
+
       ) : (
-        <section className="study-library" aria-label="Study files">
+
+        <section
+          className="study-library"
+          aria-label="Study files"
+        >
           <div className="study-library-section">
             <h2>Uploaded Files</h2>
+
             {uploadedFiles.length === 0 ? (
-              <p className="study-library-empty">No uploaded files yet.</p>
+              <p className="study-library-empty">
+                No uploaded files yet.
+              </p>
             ) : (
               <ul className="study-library-list">
                 {uploadedFiles.map((file) => (
-                  <li className="study-library-row" key={`${file.name}-${file.size}-${file.lastModified}`}>
-                    <span className="study-library-file-icon" aria-hidden="true">
-                      {file.name.split(".").pop()?.toUpperCase() || "FILE"}
+                  <li
+                    className="study-library-row"
+                    key={file.id}
+                  >
+                    <span
+                      className="study-library-file-icon"
+                      aria-hidden="true"
+                    >
+                      {file.fileName?.split(".").pop()?.toUpperCase() || "FILE"}
                     </span>
-                    <span className="study-library-name" title={file.name}>{file.name}</span>
+
+                    <span
+                      className="study-library-name"
+                      title={file.fileName}
+                    >
+                      {file.fileName}
+                    </span>
+
                     <details className="study-library-menu">
-                      <summary aria-label={`More options for ${file.name}`}>⋮</summary>
+                      <summary
+                        aria-label={`More options for ${file.fileName}`}
+                      >
+                        ⋮
+                      </summary>
+
                       <div className="study-library-menu-items">
-                        <button type="button" onClick={() => openGeneration(file)}>Generate</button>
-                        <button type="button" className="danger" onClick={() => removeUploadedFile(file)}>Delete</button>
+                        <button
+                          type="button"
+                          onClick={() => openGeneration(file)}
+                        >
+                          Generate
+                        </button>
+
+                        <button
+                          type="button"
+                          className="danger"
+                          disabled={deletingFileId === file.id}
+                          onClick={() => removeUploadedFile(file)}
+                        >
+                          {deletingFileId === file.id
+                            ? "Deleting..."
+                            : "Delete"}
+                        </button>
                       </div>
                     </details>
                   </li>
@@ -400,26 +720,50 @@ export default function Study() {
               </ul>
             )}
           </div>
+
           <div className="study-library-section">
             <h2>Generated Files</h2>
+
             {generatedFiles.length === 0 ? (
-              <p className="study-library-empty">Generated files will appear here.</p>
+              <p className="study-library-empty">
+                Generated files will appear here.
+              </p>
             ) : (
               <ul className="study-library-list">
                 {generatedFiles.map((file, index) => (
-                  <li className="study-library-row" key={`${file.name}-${file.source.lastModified}-${index}`}>
-                    <span className="study-library-file-icon generated" aria-hidden="true">PDF</span>
-                    <span className="study-library-name" title={file.name}>{file.name}</span>
+                  <li
+                    className="study-library-row"
+                    key={file.id || `${file.name}-${index}`}
+                  >
+                    <span
+                      className="study-library-file-icon generated"
+                      aria-hidden="true"
+                    >
+                      PDF
+                    </span>
+
+                    <span
+                      className="study-library-name"
+                      title={file.name}
+                    >
+                      {file.name}
+                    </span>
+
                     <details className="study-library-menu">
-                      <summary aria-label={`More options for ${file.name}`}>⋮</summary>
+                      <summary
+                        aria-label={`More options for ${file.name}`}
+                      >
+                        ⋮
+                      </summary>
+
                       <div className="study-library-menu-items">
                         <button
                           type="button"
-                          disabled
-                          title="Download will be available when generated file content is provided."
+                          onClick={() => openGeneratedReviewer(file)}
                         >
-                          Download
+                          View
                         </button>
+
                         <button
                           type="button"
                           className="danger"
@@ -434,11 +778,12 @@ export default function Study() {
               </ul>
             )}
           </div>
+
           <input
             ref={fileInput}
             className="study-file-input"
             type="file"
-            accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
+            accept=".pdf,.docx,.txt"
             multiple
             onChange={handleFileChange}
             aria-label="Choose a study document"
@@ -446,6 +791,7 @@ export default function Study() {
         </section>
       )}
 
+      {/* ADD BUTTON */}
       <button
         className="study-floating-add"
         type="button"
@@ -457,11 +803,14 @@ export default function Study() {
         +
       </button>
 
+      {/* CREATE OPTIONS */}
       {uploadOpen && (
         <div
           className="study-upload-overlay"
           onClick={(event) => {
-            if (event.target === event.currentTarget) setUploadOpen(false);
+            if (event.target === event.currentTarget) {
+              setUploadOpen(false);
+            }
           }}
         >
           <section
@@ -478,8 +827,15 @@ export default function Study() {
             >
               ×
             </button>
-            <h2 id="study-dialog-title">What would you like to create?</h2>
-            <p className="study-create-subtitle">Choose an option to get started</p>
+
+            <h2 id="study-dialog-title">
+              What would you like to create?
+            </h2>
+
+            <p className="study-create-subtitle">
+              Choose an option to get started
+            </p>
+
             <button
               type="button"
               className="study-create-option"
@@ -488,17 +844,24 @@ export default function Study() {
                 setReviewerOpen(true);
               }}
             >
-              <span className="study-create-icon" aria-hidden="true">
+              <span
+                className="study-create-icon"
+                aria-hidden="true"
+              >
                 <svg viewBox="0 0 24 24">
                   <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
                   <path d="M4 5.5v15A2.5 2.5 0 0 0 6.5 23H20" />
                 </svg>
               </span>
+
               <span>
                 <strong>Generate a reviewer</strong>
-                <small>Convert uploaded documents into summarized notes and reviewer</small>
+                <small>
+                  Convert uploaded documents into summarized notes and reviewer
+                </small>
               </span>
             </button>
+
             <button
               type="button"
               className="study-create-option"
@@ -508,26 +871,35 @@ export default function Study() {
                 setQuizOpen(true);
               }}
             >
-              <span className="study-create-icon green" aria-hidden="true">
+              <span
+                className="study-create-icon green"
+                aria-hidden="true"
+              >
                 <svg viewBox="0 0 24 24">
                   <path d="M5 3h10l4 4v14H5z" />
                   <path d="M15 3v5h5M8 12h8M8 16h8" />
                 </svg>
               </span>
+
               <span>
                 <strong>Make a quiz</strong>
-                <small>Turn documents or topics into mock quiz and practice questions</small>
+                <small>
+                  Turn documents or topics into mock quiz and practice questions
+                </small>
               </span>
             </button>
           </section>
         </div>
       )}
 
+      {/* QUIZ MAKER */}
       {quizOpen && (
         <div
           className="study-upload-overlay"
           onClick={(event) => {
-            if (event.target === event.currentTarget) setQuizOpen(false);
+            if (event.target === event.currentTarget) {
+              setQuizOpen(false);
+            }
           }}
         >
           <section
@@ -538,19 +910,38 @@ export default function Study() {
             aria-busy={quizGenerating}
           >
             <header className="study-quiz-header">
-              <span className="study-quiz-icon" aria-hidden="true">✍</span>
+              <span
+                className="study-quiz-icon"
+                aria-hidden="true"
+              >
+                ✍
+              </span>
+
               <div>
-                <h2 id="study-quiz-title">{generatedQuiz ? "Practice Quiz" : "Configure Practice Quiz"}</h2>
+                <h2 id="study-quiz-title">
+                  {generatedQuiz
+                    ? "Practice Quiz"
+                    : "Configure Practice Quiz"}
+                </h2>
+
                 <p>
                   {generatedQuiz
                     ? `${generatedQuiz.sourceName} · ${generatedQuiz.format} · ${generatedQuiz.difficulty} · ${generatedQuiz.questions.length} questions`
                     : "Customize your quiz to match your needs"}
                 </p>
               </div>
-              <button type="button" aria-label="Close" onClick={() => setQuizOpen(false)}>×</button>
+
+              <button
+                type="button"
+                onClick={() => setQuizOpen(false)}
+                aria-label="Close"
+              >
+                ×
+              </button>
             </header>
 
             {generatedQuiz ? (
+
               <form
                 className="study-quiz-run"
                 onSubmit={(event) => {
@@ -559,58 +950,114 @@ export default function Study() {
                 }}
               >
                 {generatedQuiz.questions.map((question, index) => (
-                  <fieldset className="study-quiz-question" key={`${index}-${question.prompt}`}>
+                  <fieldset
+                    className="study-quiz-question"
+                    key={`${index}-${question.prompt}`}
+                  >
                     <legend>
                       <span>{index + 1}. </span>
                       {question.prompt}
                     </legend>
+
                     <div className="study-quiz-answers">
                       {question.options.map((option) => {
-                        const selected = quizAnswers[index] === option;
-                        const isCorrect = quizSubmitted && question.answer === option;
-                        const isIncorrect = quizSubmitted && selected && !isCorrect;
-                        const answerClass = isCorrect ? "correct" : isIncorrect ? "incorrect" : "";
+                        const selected =
+                          quizAnswers[index] === option;
+
+                        const isCorrect =
+                          quizSubmitted &&
+                          question.answer === option;
+
+                        const isIncorrect =
+                          quizSubmitted &&
+                          selected &&
+                          !isCorrect;
+
+                        const answerClass = isCorrect
+                          ? "correct"
+                          : isIncorrect
+                            ? "incorrect"
+                            : "";
 
                         return (
-                          <label className={`study-quiz-answer ${answerClass} ${quizSubmitted ? "locked" : ""}`} key={option}>
+                          <label
+                            className={`study-quiz-answer ${answerClass} ${quizSubmitted ? "locked" : ""}`}
+                            key={option}
+                          >
                             <input
                               type="radio"
                               name={`question-${index}`}
                               value={option}
                               checked={selected}
                               disabled={quizSubmitted}
-                              onChange={() => setQuizAnswers((answers) => ({ ...answers, [index]: option }))}
+                              onChange={() =>
+                                setQuizAnswers((answers) => ({
+                                  ...answers,
+                                  [index]: option,
+                                }))
+                              }
                             />
+
                             <span>{option}</span>
                           </label>
                         );
                       })}
                     </div>
+
+                    {quizSubmitted && (
+                      <div className="study-quiz-explanation">
+                        <p>
+                          <strong>Correct Answer:</strong>{" "}
+                          {question.answer}
+                        </p>
+
+                        <p>
+                          <strong>Explanation:</strong>{" "}
+                          {question.explanation}
+                        </p>
+                      </div>
+                    )}
                   </fieldset>
                 ))}
+
                 {quizSubmitted && (
-                  <p className="study-quiz-score" role="status">
-                    You scored {quizScore} out of {generatedQuiz.questions.length}.
+                  <p
+                    className="study-quiz-score"
+                    role="status"
+                  >
+                    You scored {quizScore} out of{" "}
+                    {generatedQuiz.questions.length}.
                   </p>
                 )}
+
                 {quizSubmitted ? (
-                  <button type="button" className="study-quiz-generate" onClick={() => setQuizOpen(false)}>
+                  <button
+                    type="button"
+                    className="study-quiz-generate"
+                    onClick={() => setQuizOpen(false)}
+                  >
                     Finish Quiz
                   </button>
                 ) : (
                   <button
                     type="submit"
                     className="study-quiz-generate"
-                    disabled={Object.keys(quizAnswers).length < generatedQuiz.questions.length}
+                    disabled={
+                      Object.keys(quizAnswers).length <
+                      generatedQuiz.questions.length
+                    }
                   >
                     Submit Answers
                   </button>
                 )}
               </form>
+
             ) : (
+
               <>
                 <div className="study-quiz-field">
                   <span>Source Material</span>
+
                   <input
                     ref={quizFileInput}
                     className="study-file-input"
@@ -620,10 +1067,13 @@ export default function Study() {
                     aria-label="Choose a PDF, DOCX, or TXT source"
                     disabled={quizGenerating}
                   />
+
                   <div className="study-quiz-upload-row">
                     {quizSourceFile ? (
                       <div className="study-quiz-upload study-quiz-upload-selected">
-                        <span title={quizSourceFile.name}>{quizSourceFile.name}</span>
+                        <span title={quizSourceFile.name}>
+                          {quizSourceFile.name}
+                        </span>
                       </div>
                     ) : (
                       <button
@@ -632,10 +1082,14 @@ export default function Study() {
                         disabled={quizGenerating}
                         onClick={openQuizFilePicker}
                       >
-                        <span>Upload PDF, DOCX, or TXT (max 25 MB)</span>
+                        <span>
+                          Upload PDF, DOCX, or TXT (max 25 MB)
+                        </span>
+
                         <strong>+</strong>
                       </button>
                     )}
+
                     {quizSourceFile && (
                       <button
                         type="button"
@@ -652,6 +1106,7 @@ export default function Study() {
                       </button>
                     )}
                   </div>
+
                   {quizSourceFile && (
                     <div className="study-quiz-upload-status">
                       <div className="study-quiz-upload-progress-row">
@@ -663,12 +1118,20 @@ export default function Study() {
                           aria-valuemax="100"
                           aria-valuenow={quizUploadProgress}
                         >
-                          <span style={{ width: `${quizUploadProgress}%` }} />
+                          <span
+                            style={{
+                              width: `${quizUploadProgress}%`,
+                            }}
+                          />
                         </div>
+
                         <strong>{quizUploadProgress}%</strong>
                       </div>
+
                       <small role="status">
-                        {quizUploadProgress < 100 ? "Uploading file..." : "Upload complete"}
+                        {quizUploadProgress < 100
+                          ? "Preparing file..."
+                          : "File ready"}
                       </small>
                     </div>
                   )}
@@ -676,12 +1139,15 @@ export default function Study() {
 
                 <fieldset className="study-quiz-field">
                   <legend>Question Format</legend>
+
                   <div className="study-quiz-options format">
                     {["MCQ", "True / False", "Mixed"].map((option) => (
                       <button
                         type="button"
                         key={option}
-                        className={questionFormat === option ? "active" : ""}
+                        className={
+                          questionFormat === option ? "active" : ""
+                        }
                         disabled={quizGenerating}
                         onClick={() => setQuestionFormat(option)}
                       >
@@ -693,12 +1159,15 @@ export default function Study() {
 
                 <fieldset className="study-quiz-field">
                   <legend>Number of Questions</legend>
+
                   <div className="study-quiz-options count">
                     {["5", "10", "15", "20"].map((option) => (
                       <button
                         type="button"
                         key={option}
-                        className={questionCount === option ? "active" : ""}
+                        className={
+                          questionCount === option ? "active" : ""
+                        }
                         disabled={quizGenerating}
                         onClick={() => setQuestionCount(option)}
                       >
@@ -710,12 +1179,15 @@ export default function Study() {
 
                 <fieldset className="study-quiz-field">
                   <legend>Difficulty Level</legend>
+
                   <div className="study-quiz-options difficulty">
                     {["Easy", "Moderate", "Challenging"].map((option) => (
                       <button
                         type="button"
                         key={option}
-                        className={difficulty === option ? "active" : ""}
+                        className={
+                          difficulty === option ? "active" : ""
+                        }
                         disabled={quizGenerating}
                         onClick={() => setDifficulty(option)}
                       >
@@ -725,15 +1197,31 @@ export default function Study() {
                   </div>
                 </fieldset>
 
-                {quizError && <p className="study-quiz-error" role="alert">{quizError}</p>}
-                {quizGenerating && <p className="study-quiz-progress" role="status">Reading your file and building quiz questions...</p>}
+                {quizError && (
+                  <p className="study-quiz-error" role="alert">
+                    {quizError}
+                  </p>
+                )}
+
+                {quizGenerating && (
+                  <p className="study-quiz-progress" role="status">
+                    Reading your file and generating AI questions with Gemini...
+                  </p>
+                )}
+
                 <button
                   type="button"
                   className="study-quiz-generate"
-                  disabled={!quizSourceFile || quizUploadProgress < 100 || quizGenerating}
+                  disabled={
+                    !quizSourceFile ||
+                    quizUploadProgress < 100 ||
+                    quizGenerating
+                  }
                   onClick={handleGenerateQuiz}
                 >
-                  {quizGenerating ? "Generating..." : "⚡ Generate Mock Quiz"}
+                  {quizGenerating
+                    ? "Generating..."
+                    : "⚡ Generate Mock Quiz"}
                 </button>
               </>
             )}
@@ -741,11 +1229,17 @@ export default function Study() {
         </div>
       )}
 
+      {/* REVIEWER UPLOAD */}
       {reviewerOpen && (
         <div
           className="study-upload-overlay"
           onClick={(event) => {
-            if (event.target === event.currentTarget) setReviewerOpen(false);
+            if (
+              event.target === event.currentTarget &&
+              !uploadingFiles
+            ) {
+              setReviewerOpen(false);
+            }
           }}
         >
           <section
@@ -755,83 +1249,155 @@ export default function Study() {
             aria-labelledby="study-reviewer-title"
           >
             <header className="study-reviewer-header">
-              <h2 id="study-reviewer-title">Upload document for Reviewer</h2>
-              <button type="button" aria-label="Close" onClick={() => setReviewerOpen(false)}>×</button>
+              <h2 id="study-reviewer-title">
+                Upload document for Reviewer
+              </h2>
+
+              <button
+                type="button"
+                aria-label="Close"
+                disabled={uploadingFiles}
+                onClick={() => setReviewerOpen(false)}
+              >
+                ×
+              </button>
             </header>
 
-            <button type="button" className="study-reviewer-drop" onClick={openFilePicker}>
-              <span className="study-reviewer-cloud" aria-hidden="true">
+            <button
+              type="button"
+              className="study-reviewer-drop"
+              onClick={openFilePicker}
+              disabled={uploadingFiles}
+            >
+              <span
+                className="study-reviewer-cloud"
+                aria-hidden="true"
+              >
                 <svg viewBox="0 0 24 24">
                   <path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 8.5 4.8 4.8 0 0 1 17 18H7Z" />
                   <path d="m12 15 0-7m0 0-3 3m3-3 3 3" />
                 </svg>
               </span>
-              <strong>Upload PDF, DOC format</strong>
-              <small>Drag &amp; drop or click to choose documents (Max 25 MB)</small>
-              <span className="study-reviewer-browse">Browse</span>
+
+              <strong>Upload PDF, DOCX, or TXT format</strong>
+
+              <small>
+                Click to choose documents (Max 20 MB)
+              </small>
+
+              <span className="study-reviewer-browse">
+                Browse
+              </span>
             </button>
 
-            <div className="study-reviewer-samples">
-              <p>Or try a sample document:</p>
-              <button type="button">
-                <span>📕</span> Software_Engineering_Module.pdf
-              </button>
-              <button type="button">
-                <span>📘</span> Data_Structures_LectureNotes.docx
-              </button>
-            </div>
-
             {files.length > 0 && (
-              <div className="study-reviewer-files" aria-live="polite">
+              <div
+                className="study-reviewer-files"
+                aria-live="polite"
+              >
                 {files.map(({ file, progress }) => (
-                  <div className="study-reviewer-file" key={`${file.name}-${file.size}-${file.lastModified}`}>
-                    <span className="study-reviewer-pdf">PDF</span>
+                  <div
+                    className="study-reviewer-file"
+                    key={`${file.name}-${file.size}-${file.lastModified}`}
+                  >
+                    <span className="study-reviewer-pdf">
+                      {file.name.split(".").pop()?.toUpperCase()}
+                    </span>
+
                     <div>
                       <strong>{file.name}</strong>
+
                       <div
                         className="study-reviewer-progress"
                         role="progressbar"
-                        aria-label={`Uploading ${file.name}`}
+                        aria-label={`Preparing ${file.name}`}
                         aria-valuemin="0"
                         aria-valuemax="100"
                         aria-valuenow={progress}
                       >
-                        <span style={{ width: `${progress}%` }} />
+                        <span
+                          style={{
+                            width: `${progress}%`,
+                          }}
+                        />
                       </div>
+
                       <small>
-                        {file.size ? `${Math.max(1, Math.round(file.size / 1024 / 1024 * 10) / 10)} MB` : ""}
+                        {Math.max(
+                          0.1,
+                          Math.round(
+                            (file.size / 1024 / 1024) * 10
+                          ) / 10
+                        )} MB
                         {" · "}
-                        {progress < 100 ? `Uploading ${progress}%` : "Ready"}
+                        {progress < 100
+                          ? `Preparing ${progress}%`
+                          : "Ready"}
                       </small>
                     </div>
+
                     {progress === 100 ? (
-                      <span className="study-reviewer-ready" aria-label="Ready">✓</span>
+                      <span
+                        className="study-reviewer-ready"
+                        aria-label="Ready"
+                      >
+                        ✓
+                      </span>
                     ) : (
-                      <span className="study-reviewer-spinner" role="status" aria-label={`Uploading ${progress}%`} />
+                      <span
+                        className="study-reviewer-spinner"
+                        role="status"
+                        aria-label={`Preparing ${progress}%`}
+                      />
                     )}
-                    <button type="button" aria-label={`Remove ${file.name}`} onClick={() => removeFile(file)}>×</button>
+
+                    <button
+                      type="button"
+                      aria-label={`Remove ${file.name}`}
+                      disabled={uploadingFiles}
+                      onClick={() => removeFile(file)}
+                    >
+                      ×
+                    </button>
                   </div>
                 ))}
               </div>
             )}
 
+            {uploadingFiles && (
+              <p className="study-generate-status" role="status">
+                Uploading your files to Skwela...
+              </p>
+            )}
+
             <button
               type="button"
               className="study-reviewer-next"
-              disabled={files.length === 0 || files.some((file) => file.progress < 100)}
+              disabled={
+                files.length === 0 ||
+                files.some((file) => file.progress < 100) ||
+                uploadingFiles
+              }
               onClick={addUploadedFiles}
             >
-              Add files <span>→</span>
+              {uploadingFiles ? "Uploading..." : "Add files"}
+              <span>→</span>
             </button>
           </section>
         </div>
       )}
 
+      {/* REVIEWER GENERATION */}
       {generateOpen && (
         <div
           className="study-upload-overlay"
           onClick={(event) => {
-            if (event.target === event.currentTarget) setGenerateOpen(false);
+            if (
+              event.target === event.currentTarget &&
+              !reviewerGenerating
+            ) {
+              setGenerateOpen(false);
+            }
           }}
         >
           <section
@@ -839,52 +1405,215 @@ export default function Study() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="study-generate-title"
+            aria-busy={reviewerGenerating}
           >
             <header className="study-generate-header">
-              <h2 id="study-generate-title">Generate</h2>
-              <button type="button" aria-label="Close" onClick={() => setGenerateOpen(false)}>×</button>
+              <h2 id="study-generate-title">
+                Generate Reviewer
+              </h2>
+
+              <button
+                type="button"
+                aria-label="Close"
+                disabled={reviewerGenerating}
+                onClick={() => setGenerateOpen(false)}
+              >
+                ×
+              </button>
             </header>
 
             <div className="study-generate-file">
-              <span className="study-generate-pdf">PDF</span>
-              <strong>{activeFile?.name || "SASWEEK14.pdf"}</strong>
-            </div>
+              <span className="study-generate-pdf">
+                {activeFile?.fileName?.split(".").pop()?.toUpperCase() || "FILE"}
+              </span>
 
-            <div className="study-generate-arrow" aria-hidden="true">↓</div>
-
-            <div className="study-generate-reviewer">
-              <span>{activeFile?.name.replace(/\.[^.]+$/, "") || "SASWEEK14"}&nbsp; Reviewer.pdf</span>
-              <strong className={generateProgress === 100 ? "ready" : "generating"} role="status">
-                {generateProgress < 100 && <span className="study-reviewer-spinner" aria-hidden="true" />}
-                {generateProgress < 100 ? "Generating..." : "Ready!"}
+              <strong>
+                {activeFile?.fileName || "No file selected"}
               </strong>
             </div>
 
             <div
+              className="study-generate-arrow"
+              aria-hidden="true"
+            >
+              ↓
+            </div>
+
+            <div className="study-generate-reviewer">
+              <span>
+                {activeFile?.fileName?.replace(/\.[^.]+$/, "") || "Document"}{" "}
+                Reviewer.pdf
+              </span>
+
+              <strong
+                className={
+                  generateProgress === 100
+                    ? "ready"
+                    : "generating"
+                }
+                role="status"
+              >
+                {reviewerGenerating ? (
+                  <>
+                    <span
+                      className="study-reviewer-spinner"
+                      aria-hidden="true"
+                    />
+                    Generating...
+                  </>
+                ) : generateProgress === 100 ? (
+                  "Ready!"
+                ) : (
+                  "Waiting"
+                )}
+              </strong>
+            </div>
+
+            {reviewerError && (
+              <p className="study-quiz-error" role="alert">
+                {reviewerError}
+              </p>
+            )}
+
+            {reviewerGenerating && (
+              <p className="study-generate-status" role="status">
+                Downloading your document and generating reviewer with Gemini.
+                This may take some time.
+              </p>
+            )}
+
+            <div
               className="study-generate-progress"
               role="progressbar"
-              aria-label="Generating reviewer"
+              aria-label="Reviewer generation progress"
               aria-valuemin="0"
               aria-valuemax="100"
               aria-valuenow={generateProgress}
             >
               <span className="study-generate-progress-track">
-                <span style={{ width: `${generateProgress}%` }} />
+                <span
+                  style={{
+                    width: `${generateProgress}%`,
+                  }}
+                />
               </span>
+
               <small>{generateProgress}%</small>
             </div>
 
-            <button
-              type="button"
-              className="study-generate-finish"
-              disabled={generateProgress < 100}
-              onClick={finishGeneration}
-            >
-              Finish Now
-            </button>
+            {activeReviewer ? (
+              <button
+                type="button"
+                className="study-generate-finish"
+                onClick={() => {
+                  setGenerateOpen(false);
+                  setReviewerViewOpen(true);
+                }}
+              >
+                View Reviewer
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="study-generate-finish"
+                disabled={reviewerGenerating}
+                onClick={handleGenerateReviewer}
+              >
+                {reviewerGenerating
+                  ? "Generating..."
+                  : "Generate Reviewer"}
+              </button>
+            )}
           </section>
         </div>
       )}
+
+      {/* GENERATED REVIEWER VIEWER */}
+      {reviewerViewOpen && activeReviewer && (
+        <div
+          className="study-upload-overlay"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setReviewerViewOpen(false);
+            }
+          }}
+        >
+          <section
+            className="study-reviewer-view-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reviewer-view-title"
+          >
+            <header className="study-reviewer-view-header">
+              <div>
+                <h2 id="reviewer-view-title">
+                  {activeReviewer.title}
+                </h2>
+
+                <p>
+                  Source: {activeReviewer.sourceName}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Close reviewer"
+                onClick={() => setReviewerViewOpen(false)}
+              >
+                ×
+              </button>
+            </header>
+
+            <div className="study-reviewer-view-content">
+              {activeReviewer.sections.map((section, index) => (
+                <article
+                  className="study-reviewer-view-section"
+                  key={`${index}-${section.heading}`}
+                >
+                  <h3>{section.heading}</h3>
+                  <p>{section.content}</p>
+                </article>
+              ))}
+            </div>
+
+            <footer className="study-reviewer-view-footer">
+              <button
+                type="button"
+                onClick={() => setReviewerViewOpen(false)}
+              >
+                Close
+              </button>
+
+              <button
+                type="button"
+                className="study-generate-finish"
+                onClick={downloadReviewer}
+              >
+                Download as PDF
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
+
+      {/* PRINTABLE REVIEWER */}
+      {activeReviewer && (
+        <div className="study-reviewer-print">
+          <h1>{activeReviewer.title}</h1>
+
+          <p className="study-reviewer-print-source">
+            Source: {activeReviewer.sourceName}
+          </p>
+
+          {activeReviewer.sections.map((section, index) => (
+            <article key={`${index}-${section.heading}`}>
+              <h2>{section.heading}</h2>
+              <p>{section.content}</p>
+            </article>
+          ))}
+        </div>
+      )}
+
     </main>
   );
 }

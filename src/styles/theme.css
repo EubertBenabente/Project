@@ -234,12 +234,31 @@ html[data-theme="dark"] .gwa-subjects-panel > header,
 html[data-theme="dark"] .gwa-subject-card > strong,
 html[data-theme="dark"] .gwa-calculator-header button,
 html[data-theme="dark"] .gwa-calculator-row input,
+html[data-theme="dark"] .gwa-file-upload,
 html[data-theme="dark"] .study-create-option,
 html[data-theme="dark"] .study-quiz-upload,
 html[data-theme="dark"] .study-quiz-options button {
   border-color: var(--border-color);
   background-color: var(--surface-muted);
   color: var(--text-primary);
+}
+
+html[data-theme="dark"] .gwa-file-upload {
+  border-style: dashed;
+}
+
+html[data-theme="dark"] .gwa-file-upload strong {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .gwa-file-upload small,
+html[data-theme="dark"] .gwa-upload-progress {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .gwa-upload-spinner {
+  border-color: var(--border-color);
+  border-top-color: #63adf2;
 }
 
 html[data-theme="dark"] .schedule-column-heading {

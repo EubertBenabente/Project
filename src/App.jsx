@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Register from "./pages/Register";
@@ -7,7 +8,7 @@ import Homepage from "./pages/Homepage";
 import LoadingPage from "./pages/LoadingPage";
 import Setup from "./pages/Setup";
 import Settings from "./pages/settings";
-import { testConnection } from "./services/api";
+import { testConnection, getUserProfile } from "./services/api";
 import "./styles/backend-status.css";
 
 function PrivateRoute({ children }) {
@@ -22,6 +23,7 @@ function GuestRoute({ children }) {
 
 function AuthEntryRoute({ children }) {
   const location = useLocation();
+
   return location.state?.authEntry === true
     ? children
     : <Navigate to="/setup" replace />;
@@ -38,34 +40,48 @@ function hasStoredUser() {
 
 function hasCompletedSetup() {
   try {
-    return JSON.parse(localStorage.getItem("skwela_setup") || "{}").setupComplete === true;
+    return JSON.parse(
+      localStorage.getItem("skwela_setup") || "{}"
+    ).setupComplete === true;
   } catch {
     return false;
   }
 }
 
 function getStartupPath() {
-  return hasStoredUser() || hasCompletedSetup() ? "/homepage" : "/setup";
+  return hasStoredUser() || hasCompletedSetup()
+    ? "/homepage"
+    : "/setup";
 }
 
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
+  const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [backendStatus, setBackendStatus] = useState("checking");
 
+  // Initial loading screen
   useEffect(() => {
-    const timer = window.setTimeout(() => setIsLoading(false), 4000);
+    const timer = window.setTimeout(() => {
+      setIsLoading(false);
+    }, 4000);
+
     return () => window.clearTimeout(timer);
   }, []);
 
+  // Check backend connection
   useEffect(() => {
     let isMounted = true;
 
     testConnection()
       .then(() => {
-        if (isMounted) setBackendStatus("connected");
+        if (isMounted) {
+          setBackendStatus("connected");
+        }
       })
       .catch(() => {
-        if (isMounted) setBackendStatus("unavailable");
+        if (isMounted) {
+          setBackendStatus("unavailable");
+        }
       });
 
     return () => {
@@ -73,18 +89,69 @@ export default function App() {
     };
   }, []);
 
+  // Verify saved JWT token
+  useEffect(() => {
+    let isMounted = true;
+
+    async function verifyAuthentication() {
+      const token = localStorage.getItem("skwela_token");
+
+      if (!token) {
+        setIsAuthChecking(false);
+        return;
+      }
+
+      try {
+        const data = await getUserProfile();
+
+        if (isMounted && data.user) {
+          localStorage.setItem(
+            "skwela_user",
+            JSON.stringify(data.user)
+          );
+        }
+      } catch (error) {
+        if (
+          isMounted &&
+          (error.status === 401 || error.status === 403)
+        ) {
+          localStorage.removeItem("skwela_user");
+          localStorage.removeItem("skwela_token");
+        }
+      } finally {
+        if (isMounted) {
+          setIsAuthChecking(false);
+        }
+      }
+    }
+
+    verifyAuthentication();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Apply saved theme
   useEffect(() => {
     let theme = "light";
+
     try {
-      const setup = JSON.parse(localStorage.getItem("skwela_setup") || "{}");
-      if (setup?.theme === "Dark") theme = "dark";
+      const setup = JSON.parse(
+        localStorage.getItem("skwela_setup") || "{}"
+      );
+
+      if (setup?.theme === "Dark") {
+        theme = "dark";
+      }
     } catch {
       localStorage.removeItem("skwela_setup");
     }
+
     document.documentElement.dataset.theme = theme;
   }, []);
 
-  if (isLoading) {
+  if (isLoading || isAuthChecking) {
     return <LoadingPage />;
   }
 
@@ -99,29 +166,36 @@ export default function App() {
         {backendStatus === "connected" && "Backend API connected"}
         {backendStatus === "unavailable" && "Backend API unavailable"}
       </div>
+
       <Routes>
-        <Route path="/" element={<Navigate to={getStartupPath()} replace />} />
+        <Route
+          path="/"
+          element={<Navigate to={getStartupPath()} replace />}
+        />
 
         <Route path="/setup" element={<Setup />} />
 
         <Route
           path="/signup"
-          element={(
+          element={
             <AuthEntryRoute>
               <Register />
             </AuthEntryRoute>
-          )}
+          }
         />
 
-        <Route path="/register" element={<Navigate to="/signup" replace />} />
+        <Route
+          path="/register"
+          element={<Navigate to="/signup" replace />}
+        />
 
         <Route
           path="/login"
-          element={(
+          element={
             <AuthEntryRoute>
               <Login />
             </AuthEntryRoute>
-          )}
+          }
         />
 
         <Route
@@ -151,9 +225,15 @@ export default function App() {
           }
         />
 
-        <Route path="/dashboard" element={<Navigate to="/homepage" replace />} />
+        <Route
+          path="/dashboard"
+          element={<Navigate to="/homepage" replace />}
+        />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route
+          path="*"
+          element={<Navigate to="/" replace />}
+        />
       </Routes>
     </>
   );

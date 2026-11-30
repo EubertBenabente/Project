@@ -19,7 +19,19 @@
 }
 
 @media (max-width: 600px) {
-  .home-page.tasks-mode .te-page { padding-bottom: 70px; }
+  .home-page.tasks-mode .te-page {
+    padding-right: 12px;
+    padding-bottom: 70px;
+    padding-left: 12px;
+  }
+  .te-classroom-assignments {
+    margin-right: 12px;
+    margin-left: 12px;
+  }
+  .home-page.tasks-mode .te-controls {
+    margin-right: -12px;
+    margin-left: -12px;
+  }
 }
 
 /* ── Hero banner ───────────────────────────────────────────── */
