@@ -29,8 +29,8 @@
 
 .setup-back,
 .setup-back-spacer {
-  width: 34px;
-  height: 34px;
+  width: var(--app-header-control-size);
+  height: var(--app-header-control-size);
 }
 
 .setup-back {
@@ -40,7 +40,7 @@
   border-radius: 50%;
   background: #fff;
   color: #1c3448;
-  font-size: 19px;
+  font-size: var(--app-header-icon-size);
   cursor: pointer;
 }
 

@@ -173,6 +173,16 @@ html[data-theme="dark"] .gwa-page {
   color: var(--text-primary);
 }
 
+html[data-theme="dark"] .study-storage-error {
+  border-color: #704146;
+  background: #351f26;
+  color: #ffc0c0;
+}
+
+html[data-theme="dark"] .study-library-loading {
+  color: var(--text-secondary);
+}
+
 html[data-theme="dark"] .schedule-board,
 html[data-theme="dark"] .schedule-month-cell,
 html[data-theme="dark"] .schedule-image-preview,
@@ -429,6 +439,14 @@ html[data-theme="dark"] .study-create-option > span:last-child {
   color: var(--text-primary);
 }
 
+html[data-theme="dark"] .study-generate-file strong {
+  color: #334155;
+}
+
+html[data-theme="dark"] .study-generate-reviewer {
+  color: #475569;
+}
+
 html[data-theme="dark"] .gwa-cancel,
 html[data-theme="dark"] .gwa-calculator-header button,
 html[data-theme="dark"] .gwa-calculator-actions .gwa-calculator-add,
@@ -467,6 +485,38 @@ html[data-theme="dark"] .study-quiz-options button.active {
   border-color: var(--accent-color);
   background: var(--accent-soft);
   color: var(--text-primary);
+}
+
+html[data-theme="dark"] .study-quiz-remove,
+html[data-theme="dark"] .study-quiz-question,
+html[data-theme="dark"] .study-quiz-answer {
+  border-color: var(--border-color);
+  background: var(--surface-muted);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .study-quiz-question legend {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .study-quiz-answer.correct {
+  border-color: #347e68;
+  background: #193b34;
+  color: #b7ead8;
+}
+
+html[data-theme="dark"] .study-quiz-answer.incorrect {
+  border-color: #8a4c4a;
+  background: #402729;
+  color: #ffd1ce;
+}
+
+html[data-theme="dark"] .study-quiz-error {
+  color: #ffb4ad;
+}
+
+html[data-theme="dark"] .study-quiz-progress {
+  color: #6ed6bf;
 }
 
 html[data-theme="dark"] .study-reviewer-drop {

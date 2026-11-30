@@ -150,6 +150,10 @@
   --header-star: #fff;
   --header-stars-opacity: 0%;
   --app-page-header-height: 194px;
+  --app-header-title-font-size: 17px;
+  --app-header-subtitle-font-size: 12px;
+  --app-header-icon-size: 20px;
+  --app-header-control-size: 36px;
   --text: #6b6375;
   --text-h: #08060d;
   --bg: #fff;

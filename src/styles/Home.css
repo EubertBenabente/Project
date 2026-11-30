@@ -185,17 +185,17 @@
 
 .home-topbar-themed .home-topbar-left h1 { color: #fff; }
 .home-topbar-left h1 {
-  font-size: 17px;
+  font-size: var(--app-header-title-font-size);
   font-weight: 700;
   margin: 0;
   color: #1d3547;
   letter-spacing: -0.2px;
 }
-.home-topbar-left p { font-size: 12px; color: #8fa0b0; margin: 2px 0 0; }
+.home-topbar-left p { font-size: var(--app-header-subtitle-font-size); color: #8fa0b0; margin: 2px 0 0; }
 .home-topbar-themed .home-topbar-left p { color: rgba(255,255,255,0.78); }
 .home-topbar-themed .topbar-btn { color: #fff; }
 .home-topbar-themed .topbar-btn:hover { background: rgba(255,255,255,0.2); }
-.home-topbar-themed .topbar-btn svg { width: 20px; height: 20px; }
+.home-topbar-themed .topbar-btn svg { width: var(--app-header-icon-size); height: var(--app-header-icon-size); }
 
 .home-topbar-right {
   display: flex;
@@ -221,8 +221,8 @@
   cursor: pointer;
   color: #6b7f90;
   font-size: 20px;
-  width: 36px;
-  height: 36px;
+  width: var(--app-header-control-size);
+  height: var(--app-header-control-size);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -231,7 +231,7 @@
   position: relative;
 }
 .topbar-btn:hover { background: #eef2f7; }
-.topbar-btn svg { width: 20px; height: 20px; fill: currentColor; }
+.topbar-btn svg { width: var(--app-header-icon-size); height: var(--app-header-icon-size); fill: currentColor; }
 
 .settings-dropdown button svg {
   width: 16px;
@@ -240,7 +240,7 @@
   fill: currentColor;
 }
 
-.topbar-streak-icon { width: 17px; height: 17px; color: #168ad7; }
+.topbar-streak-icon { width: var(--app-header-icon-size); height: var(--app-header-icon-size); color: #168ad7; }
 .topbar-streak-label { color: #5a8aaa; font-size: 11px; font-weight: 400; }
 
 /* Settings dropdown */
@@ -1021,8 +1021,8 @@
 
 .home-hero-settings-button {
   display: grid;
-  width: 44px;
-  height: 44px;
+  width: var(--app-header-control-size);
+  height: var(--app-header-control-size);
   place-items: center;
   border: 0;
   border-radius: 50%;
@@ -1033,8 +1033,8 @@
 
 .home-hero-settings-button:hover { background: rgba(255,255,255,0.2); }
 .home-hero-settings-button svg {
-  width: 36px;
-  height: 36px;
+  width: var(--app-header-icon-size);
+  height: var(--app-header-icon-size);
   fill: currentColor;
 }
 
@@ -1174,8 +1174,14 @@
     top: var(--app-header-content-top);
     right: var(--app-header-inline-padding);
   }
-  .home-page.home-mode .home-hero-settings-button { width: 42px; height: 42px; }
-  .home-page.home-mode .home-hero-settings-button svg { width: 36px; height: 36px; }
+  .home-page.home-mode .home-hero-settings-button {
+    width: var(--app-header-control-size);
+    height: var(--app-header-control-size);
+  }
+  .home-page.home-mode .home-hero-settings-button svg {
+    width: var(--app-header-icon-size);
+    height: var(--app-header-icon-size);
+  }
 
   .home-page.home-mode .home-mascot {
     position: absolute;
@@ -1226,7 +1232,10 @@
   }
 
   .home-page.home-mode .home-hero-spacer { display: none; }
-  .home-page.home-mode .home-hero-streak { right: 24px; bottom: 19px; }
+  .home-page.home-mode .home-hero-streak {
+    right: 24px;
+    bottom: 19px;
+  }
   .home-page.home-mode .home-hero-streak svg { width: 22px; height: 28px; }
 
   .home-page.home-mode .home-grid {

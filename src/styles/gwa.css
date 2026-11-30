@@ -8,7 +8,7 @@
 
 .home-page.gwa-mode .home-topbar-left h1 {
   color: #fff;
-  font-size: 15px;
+  font-size: var(--app-header-title-font-size);
 }
 
 .home-page.gwa-mode .home-topbar-left p { color: rgba(255,255,255,0.8); }

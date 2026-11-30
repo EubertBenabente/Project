@@ -25,7 +25,7 @@ html[data-theme="dark"] {
 
 .settings-topline {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 37px;
+  grid-template-columns: var(--app-header-control-size) minmax(0, 1fr) 37px;
   align-items: flex-start;
   gap: 12px;
   max-width: 960px;
@@ -42,8 +42,8 @@ html[data-theme="dark"] {
   display: grid;
   grid-column: 1;
   grid-row: 1;
-  width: 34px;
-  height: 34px;
+  width: var(--app-header-control-size);
+  height: var(--app-header-control-size);
   place-items: center;
   border: 0;
   border-radius: 50%;
@@ -53,8 +53,8 @@ html[data-theme="dark"] {
 }
 
 .settings-back svg {
-  width: 19px;
-  height: 19px;
+  width: var(--app-header-icon-size);
+  height: var(--app-header-icon-size);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -77,7 +77,7 @@ html[data-theme="dark"] {
 
 .settings-hero h1 {
   margin-bottom: 3px;
-  font-size: 19px;
+  font-size: var(--app-header-title-font-size);
   font-weight: 750;
   letter-spacing: -.25px;
 }
@@ -86,7 +86,7 @@ html[data-theme="dark"] {
   margin-top: 0;
   margin-bottom: 0;
   color: rgba(255,255,255,.78);
-  font-size: 11px;
+  font-size: var(--app-header-subtitle-font-size);
 }
 
 .settings-content {
@@ -318,14 +318,6 @@ html[data-theme="dark"] {
 }
 
 @media (min-width: 601px) {
-  .settings-hero h1 {
-    font-size: 24px;
-  }
-
-  .settings-hero p {
-    font-size: 14px;
-  }
-
   .settings-content {
     margin-top: 12px;
   }

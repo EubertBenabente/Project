@@ -49,9 +49,9 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
 
 .schedule-image-back {
   display: grid;
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
+  width: var(--app-header-control-size);
+  height: var(--app-header-control-size);
+  flex: 0 0 var(--app-header-control-size);
   place-items: center;
   border: 0;
   border-radius: 50%;
@@ -62,8 +62,8 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
 
 .schedule-image-back svg,
 .schedule-image-download svg {
-  width: 20px;
-  height: 20px;
+  width: var(--app-header-icon-size);
+  height: var(--app-header-icon-size);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -73,14 +73,14 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
 
 .schedule-image-header h1 {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: var(--app-header-title-font-size);
   font-weight: 650;
 }
 
 .schedule-image-header p {
   margin: 0;
   color: rgba(255, 255, 255, 0.9);
-  font-size: 10px;
+  font-size: var(--app-header-subtitle-font-size);
 }
 
 .schedule-image-download {
@@ -188,7 +188,7 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
 .schedule-heading h1 {
   margin: 0 0 8px;
   color: #fff;
-  font-size: 15px;
+  font-size: var(--app-header-title-font-size);
   font-weight: 600;
   letter-spacing: 0.1px;
 }
@@ -223,8 +223,8 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
 
 .schedule-icon-button {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: var(--app-header-control-size);
+  height: var(--app-header-control-size);
   place-items: center;
   border: 0;
   border-radius: 8px;
@@ -242,8 +242,8 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
 }
 
 .schedule-icon-button svg {
-  width: 24px;
-  height: 24px;
+  width: var(--app-header-icon-size);
+  height: var(--app-header-icon-size);
 }
 
 .schedule-view-switch {
@@ -274,7 +274,7 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
 }
 
 .schedule-view-switch button span {
-  font-size: 16px;
+  font-size: var(--app-header-icon-size);
   line-height: 1;
 }
 
@@ -652,8 +652,7 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
     padding: var(--app-header-content-top) var(--app-header-inline-padding) 12px;
   }
   .schedule-actions { gap: 10px; }
-  .schedule-icon-button { width: 27px; height: 28px; }
-  .schedule-icon-button svg { width: 23px; height: 23px; }
+  .schedule-icon-button { width: var(--app-header-control-size); height: var(--app-header-control-size); }
   .schedule-view-switch { margin-top: 13px; }
   .schedule-board { margin: 14px 20px 20px; padding: 0 7px 18px; }
   .schedule-week { min-width: 0; grid-template-columns: 36px repeat(var(--schedule-days), minmax(0, 1fr)); }
@@ -676,8 +675,6 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
     padding: var(--app-header-content-top) var(--app-header-inline-padding) 16px;
   }
 
-  .schedule-heading h1 { font-size: 22px; }
-
   .schedule-semester {
     min-height: 28px;
     padding: 0 13px;
@@ -685,8 +682,7 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
   }
 
   .schedule-actions { gap: 20px; }
-  .schedule-icon-button { width: 36px; height: 36px; }
-  .schedule-icon-button svg { width: 28px; height: 28px; }
+  .schedule-icon-button { width: var(--app-header-control-size); height: var(--app-header-control-size); }
 
   .schedule-view-switch {
     width: min(100%, 620px);

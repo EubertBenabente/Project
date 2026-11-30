@@ -73,12 +73,12 @@
   padding: 0 var(--app-header-inline-padding);
 }
 .te-hero-title { color: #fff; }
-.te-hero-title h2 { max-width: 160px; font-size: 13px; line-height: 1.2; font-weight: 700; margin: 0 0 3px; }
-.te-hero-title p  { font-size: 9px; opacity: 0.9; margin: 0; }
+.te-hero-title h2 { max-width: 160px; font-size: var(--app-header-title-font-size); line-height: 1.2; font-weight: 700; margin: 0 0 3px; }
+.te-hero-title p  { font-size: var(--app-header-subtitle-font-size); opacity: 0.9; margin: 0; }
 
 .te-hero-actions { display: flex; gap: 16px; }
 .te-hero-btn {
-  width: 27px; height: 27px;
+  width: var(--app-header-control-size); height: var(--app-header-control-size);
   border-radius: 50%;
   border: 0;
   background: transparent;
@@ -88,8 +88,8 @@
   transition: background 0.15s;
 }
 .te-hero-btn:hover { background: rgba(255,255,255,0.25); }
-.te-hero-btn > svg { width: 22px; height: 22px; }
-.te-classroom-btn > svg { width: 24px; height: 24px; }
+.te-hero-btn > svg { width: var(--app-header-icon-size); height: var(--app-header-icon-size); }
+.te-classroom-btn > svg { width: var(--app-header-icon-size); height: var(--app-header-icon-size); }
 
 .te-classroom-overlay {
   position: fixed;
@@ -438,12 +438,9 @@
 
 @media (min-width: 601px) {
   .te-hero { padding: var(--app-header-content-top) var(--app-header-inline-padding) 0; }
-  .te-hero-title h2 { max-width: 280px; font-size: 20px; }
-  .te-hero-title p { font-size: 12px; }
+  .te-hero-title h2 { max-width: 280px; }
   .te-hero-actions { gap: 14px; }
-  .te-hero-btn { width: 34px; height: 34px; }
-  .te-hero-btn > svg { width: 25px; height: 25px; }
-  .te-classroom-btn > svg { width: 27px; height: 27px; }
+  .te-hero-btn { width: var(--app-header-control-size); height: var(--app-header-control-size); }
   .te-tabs { gap: 8px; margin-top: 0; }
   .te-tab { height: 30px; padding: 0 14px; font-size: 12px; }
   .te-tab-calendar { width: 15px; height: 15px; }

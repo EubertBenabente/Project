@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import startImage from '../assets/start-transparent.png'
 import '../styles/Home.css'
@@ -246,6 +246,10 @@ export default function Homepage() {
       ? location.state.activePage
       : 'home'
   ))
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [activeNav])
+
   function handleNavigate(page) {
     if (page === 'home') {
       setTasks(loadHomeTasks())
