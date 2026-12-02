@@ -24,12 +24,26 @@ function pageTextWithLayout(content) {
     .join("\n");
 }
 
-export async function readStudyText(file, { preserveLayout = false } = {}) {
+export async function readStudyText(
+  file,
+  { preserveLayout = false } = {}
+) {
   const extension = file.name.split(".").pop()?.toLowerCase();
   let text = "";
 
   if (extension === "txt") {
     text = await file.text();
+
+  } else if (["jpg", "jpeg", "png", "webp"].includes(extension)) {
+    const { createWorker } = await import("tesseract.js");
+    const worker = await createWorker("eng");
+
+    try {
+      const result = await worker.recognize(file);
+      text = result.data.text;
+    } finally {
+      await worker.terminate();
+    }
 
   } else if (extension === "pdf") {
     const pdfjs = await import("pdfjs-dist");
@@ -62,7 +76,6 @@ export async function readStudyText(file, { preserveLayout = false } = {}) {
       }
 
       text = pages.join("\n");
-
     } finally {
       await loadingTask.destroy();
     }
@@ -80,7 +93,7 @@ export async function readStudyText(file, { preserveLayout = false } = {}) {
 
   } else {
     throw new Error(
-      "Choose a PDF, DOCX, or TXT file. Legacy DOC files are not supported."
+      "Choose a JPG, JPEG, PNG, WEBP, PDF, DOCX, or TXT file."
     );
   }
 
@@ -94,7 +107,7 @@ export async function readStudyText(file, { preserveLayout = false } = {}) {
 
   if (!normalizedText) {
     throw new Error(
-      "No readable text was found in that file. Scanned documents need OCR first."
+      "No readable text was found. Make sure the image or document is clear."
     );
   }
 

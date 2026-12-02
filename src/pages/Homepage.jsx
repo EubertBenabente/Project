@@ -1,29 +1,74 @@
 
 import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useFeedback } from '../components/feedback-context.js'
 import startImage from '../assets/start-transparent.png'
 import '../styles/Home.css'
 import Navbar, { ScheduleIcon } from '../components/navbar'
 import ClassReminderNotification from '../components/ClassReminderNotification'
-import { DEFAULT_CLASSES, parseScheduleCsv, SCHEDULE_STORAGE_KEY } from '../services/schedule'
+import { SCHEDULE_STORAGE_KEY } from '../services/schedule'
 import TasksEvents, { AddItemModal } from './TasksEvents'
 import Study from './Study'
 import GwaCalculato from './GwaCalculato'
 import Schedule from './Schedule'
 
 const VERSES = [
-  { text: '"Commit to the Lord whatever you do, and He will establish your plans."', ref: '– Proverbs 16:3' },
-  { text: '"I can do all things through Christ who strengthens me."', ref: '– Philippians 4:13' },
-  { text: '"Study to show yourself approved unto God."', ref: '– 2 Timothy 2:15' },
-  { text: '"The beginning of wisdom is this: Get wisdom."', ref: '– Proverbs 4:7' },
+  {
+    text: '"Commit to the Lord whatever you do, and He will establish your plans."',
+    ref: '– Proverbs 16:3',
+  },
+  {
+    text: '"I can do all things through Christ who strengthens me."',
+    ref: '– Philippians 4:13',
+  },
+  {
+    text: '"Study to show yourself approved unto God."',
+    ref: '– 2 Timothy 2:15',
+  },
+  {
+    text: '"The beginning of wisdom is this: Get wisdom."',
+    ref: '– Proverbs 4:7',
+  },
 ]
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const DAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+]
+
+const WEEKDAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+]
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
 
 function today() {
   const d = new Date()
+
   return `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
 }
 
@@ -46,99 +91,112 @@ function SettingsGearIcon() {
   )
 }
 
-function readTaskArray(key) {
+/* ============================================================
+   Account-specific storage helpers
+   ============================================================ */
+
+function getUserStorageKey(userId, key) {
+  if (
+    userId === null ||
+    userId === undefined ||
+    userId === ''
+  ) {
+    throw new Error('User account has not been identified.')
+  }
+
+  return `skwela_${String(userId)}_${key}`
+}
+
+function readUserArray(userId, key) {
   try {
-    const saved = JSON.parse(localStorage.getItem(key) || '[]')
+    const storageKey = getUserStorageKey(userId, key)
+    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]')
+
     return Array.isArray(saved) ? saved : []
-  } catch {
+  } catch (error) {
+    console.error(`Could not read ${key}.`, error)
+    return []
+  }
+}
+
+function readScheduleClasses(userId) {
+  try {
+    const storageKey = getUserStorageKey(
+      userId,
+      SCHEDULE_STORAGE_KEY
+    )
+
+    const saved = JSON.parse(
+      localStorage.getItem(storageKey) || 'null'
+    )
+
+    return Array.isArray(saved) ? saved : []
+  } catch (error) {
+    console.error('Could not read the saved schedule.', error)
     return []
   }
 }
 
 function isValidScheduleClass(item) {
-  return item
-    && Number.isInteger(item.day)
-    && item.day >= 0
-    && item.day < 7
-    && typeof item.name === 'string'
-    && /^\d{2}:\d{2}$/.test(item.start)
-    && /^\d{2}:\d{2}$/.test(item.end)
-    && item.end > item.start
-}
-
-function readScheduleClasses() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(SCHEDULE_STORAGE_KEY))
-    return Array.isArray(saved) ? saved : DEFAULT_CLASSES
-  } catch (error) {
-    console.error('Could not read the saved schedule.', error)
-    return DEFAULT_CLASSES
-  }
+  return (
+    item &&
+    Number.isInteger(item.day) &&
+    item.day >= 0 &&
+    item.day < 7 &&
+    typeof item.name === 'string' &&
+    /^\d{2}:\d{2}$/.test(item.start) &&
+    /^\d{2}:\d{2}$/.test(item.end) &&
+    item.end > item.start
+  )
 }
 
 function scheduleTimeInMinutes(time) {
   const [hours, minutes] = time.split(':').map(Number)
+
   return hours * 60 + minutes
 }
 
 function formatScheduleTime(time) {
   const [hours, minutes] = time.split(':').map(Number)
+
   return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`
 }
 
 function getUpcomingSchedule(classes, now) {
   const todayIndex = (now.getDay() + 6) % 7
 
-  return classes.filter(isValidScheduleClass).map(item => {
-    const startMinutes = scheduleTimeInMinutes(item.start)
-    const endMinutes = scheduleTimeInMinutes(item.end)
-    const daysAhead = (item.day - todayIndex + 7) % 7
+  return classes
+    .filter(isValidScheduleClass)
+    .map(item => {
+      const startMinutes = scheduleTimeInMinutes(item.start)
+      const endMinutes = scheduleTimeInMinutes(item.end)
+      const daysAhead = (item.day - todayIndex + 7) % 7
 
-    const startsAt = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + daysAhead,
-      Math.floor(startMinutes / 60),
-      startMinutes % 60,
-    )
+      const startsAt = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + daysAhead,
+        Math.floor(startMinutes / 60),
+        startMinutes % 60
+      )
 
-    const endsAt = new Date(
-      startsAt.getTime() + (endMinutes - startMinutes) * 60_000
-    )
+      const endsAt = new Date(
+        startsAt.getTime() +
+          (endMinutes - startMinutes) * 60_000
+      )
 
-    if (endsAt <= now) {
-      startsAt.setDate(startsAt.getDate() + 7)
-      endsAt.setDate(endsAt.getDate() + 7)
-    }
+      if (endsAt <= now) {
+        startsAt.setDate(startsAt.getDate() + 7)
+        endsAt.setDate(endsAt.getDate() + 7)
+      }
 
-    return { ...item, startsAt, endsAt }
-  }).sort((first, second) => first.startsAt - second.startsAt)
-}
-
-function loadHomeTasks() {
-  const taskItems = readTaskArray('te_items')
-  const legacyTasks = readTaskArray('skwela_tasks')
-
-  if (!legacyTasks.length) return taskItems
-
-  const existingIds = new Set(taskItems.map(task => String(task.id)))
-
-  const migratedTasks = legacyTasks
-    .filter(task => !existingIds.has(String(task.id)))
-    .map(task => ({
-      ...task,
-      type: task.type || 'task',
-      category: task.category || 'General',
-      remindTime: task.remindTime || '07:00',
-      remindBefore: task.remindBefore ?? false,
-    }))
-
-  const combined = [...taskItems, ...migratedTasks]
-
-  localStorage.setItem('te_items', JSON.stringify(combined))
-  localStorage.removeItem('skwela_tasks')
-
-  return combined
+      return {
+        ...item,
+        startsAt,
+        endsAt,
+      }
+    })
+    .sort((first, second) => first.startsAt - second.startsAt)
 }
 
 /* ============================================================
@@ -148,24 +206,159 @@ function loadHomeTasks() {
 export default function Homepage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const feedback = useFeedback()
 
-  /* User */
+  /* Authenticated user */
 
-  let user = null
+  const [userId, setUserId] = useState(null)
+  const [user, setUser] = useState(null)
+  const [setup, setSetup] = useState(null)
 
-  try {
-    user = JSON.parse(localStorage.getItem('skwela_user'))
-  } catch {
-    localStorage.removeItem('skwela_user')
-  }
+  const [accountLoading, setAccountLoading] = useState(true)
+  const [accountError, setAccountError] = useState('')
 
-  let setup = null
+  const [streak, setStreak] = useState(0)
+  const [attendanceEnabled, setAttendanceEnabled] = useState(true)
 
-  try {
-    setup = JSON.parse(localStorage.getItem('skwela_setup'))
-  } catch {
-    localStorage.removeItem('skwela_setup')
-  }
+  /* Dashboard data */
+
+  const [tasks, setTasks] = useState([])
+  const [scheduleClasses, setScheduleClasses] = useState([])
+  const [scheduleTime, setScheduleTime] = useState(() => new Date())
+
+  /* Load authenticated account before loading account data */
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadAuthenticatedUser() {
+      try {
+        const token = localStorage.getItem('skwela_token')
+
+        if (!token) {
+          throw new Error(
+            'Your session has expired. Please log in again.'
+          )
+        }
+
+        const response = await fetch(
+          'http://localhost:5000/api/User/profile',
+          {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+          }
+        )
+
+        let result
+
+        try {
+          result = await response.json()
+        } catch {
+          throw new Error('The server returned an invalid response.')
+        }
+
+        if (
+          !response.ok ||
+          !result.success ||
+          !result.user ||
+          result.user.id === null ||
+          result.user.id === undefined
+        ) {
+          throw new Error(
+            result.message || 'Could not verify your account.'
+          )
+        }
+
+        if (cancelled) return
+
+        const authenticatedUser = result.user
+        const authenticatedUserId = authenticatedUser.id
+
+        setUserId(authenticatedUserId)
+        setUser(authenticatedUser)
+
+        /* Update cached user information */
+
+        localStorage.setItem(
+          'skwela_user',
+          JSON.stringify(authenticatedUser)
+        )
+
+        /* Load this account's settings */
+
+        let savedSetup = null
+
+        try {
+          const setupKey = getUserStorageKey(
+            authenticatedUserId,
+            'setup'
+          )
+
+          savedSetup = JSON.parse(
+            localStorage.getItem(setupKey) || 'null'
+          )
+        } catch (error) {
+          console.error('Could not read account settings.', error)
+        }
+
+        setSetup(savedSetup)
+
+        /* Load this account's tasks only */
+
+        setTasks(
+          readUserArray(authenticatedUserId, 'te_items')
+        )
+
+        /* Load this account's schedule only */
+
+        setScheduleClasses(
+          readScheduleClasses(authenticatedUserId)
+        )
+
+        /* Load this account's streak */
+
+        const savedStreak = localStorage.getItem(
+          getUserStorageKey(authenticatedUserId, 'streak')
+        )
+
+        setStreak(Number(savedStreak || 0))
+
+        /* Load this account's attendance setting */
+
+        const attendanceKey = getUserStorageKey(
+          authenticatedUserId,
+          'attendance_streak_enabled'
+        )
+
+        setAttendanceEnabled(
+          localStorage.getItem(attendanceKey) !== 'false'
+        )
+
+        setScheduleTime(new Date())
+      } catch (error) {
+        console.error('Account loading error:', error)
+
+        if (!cancelled) {
+          setAccountError(
+            error.message || 'Could not load your account.'
+          )
+        }
+      } finally {
+        if (!cancelled) {
+          setAccountLoading(false)
+        }
+      }
+    }
+
+    loadAuthenticatedUser()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const displayName =
     user?.fullName?.trim() ||
@@ -181,38 +374,96 @@ export default function Homepage() {
     .toUpperCase()
 
   const verse = VERSES[new Date().getDay() % VERSES.length]
-  const streak = Number(localStorage.getItem('skwela_streak') || 0)
-  const attendanceEnabled = localStorage.getItem('skwela_attendance_streak_enabled') !== 'false'
 
-  /* Dashboard tasks and schedule */
-
-  const [tasks, setTasks] = useState(loadHomeTasks)
-  const [scheduleClasses, setScheduleClasses] = useState(readScheduleClasses)
-  const [scheduleTime, setScheduleTime] = useState(() => new Date())
+  /* Save tasks using the authenticated account ID */
 
   function saveTasks(next) {
-    setTasks(next)
-    localStorage.setItem('te_items', JSON.stringify(next))
+    if (!userId) {
+      feedback.error(
+        'Your account is still loading. Please try again.'
+      )
+
+      return false
+    }
+
+    try {
+      const storageKey = getUserStorageKey(
+        userId,
+        'te_items'
+      )
+
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify(next)
+      )
+
+      setTasks(next)
+
+      return true
+    } catch (error) {
+      feedback.error(
+        error.message || 'Could not save your task.'
+      )
+
+      return false
+    }
   }
 
   function toggleTask(id) {
-    saveTasks(tasks.map(task => task.id === id
-      ? {
-          ...task,
-          done: !task.done,
-          completedAt: !task.done ? new Date().toISOString() : undefined,
-        }
-      : task
-    ))
+    const task = tasks.find(item => item.id === id)
+
+    if (!task) return
+
+    const next = tasks.map(item =>
+      item.id === id
+        ? {
+            ...item,
+            done: !item.done,
+            completedAt: !item.done
+              ? new Date().toISOString()
+              : undefined,
+          }
+        : item
+    )
+
+    if (saveTasks(next)) {
+      feedback.success(
+        task.done
+          ? 'Task moved back to pending.'
+          : 'Task marked complete.'
+      )
+    }
   }
 
   function deleteTask(id) {
-    saveTasks(tasks.filter(task => task.id !== id))
+    const task = tasks.find(item => item.id === id)
+
+    if (!task) return
+
+    feedback
+      .confirm({
+        title: 'Delete this task?',
+        message: `"${task.name}" will be removed from your task list.`,
+        confirmLabel: 'Delete task',
+        danger: true,
+      })
+      .then(confirmed => {
+        if (
+          confirmed &&
+          saveTasks(tasks.filter(item => item.id !== id))
+        ) {
+          feedback.success('The task has been deleted.')
+        }
+      })
   }
 
+  /* Refresh this account's schedule */
+
   useEffect(() => {
+    if (!userId) return undefined
+
     function refreshSchedule() {
-      setScheduleClasses(readScheduleClasses())
+      setScheduleClasses(readScheduleClasses(userId))
       setScheduleTime(new Date())
     }
 
@@ -229,7 +480,7 @@ export default function Homepage() {
       window.removeEventListener('focus', refreshSchedule)
       window.removeEventListener('storage', refreshSchedule)
     }
-  }, [])
+  }, [userId])
 
   /* Modals and quick actions */
 
@@ -244,8 +495,10 @@ export default function Homepage() {
   const scheduleFileRef = useRef(null)
 
   function addHomeItem(item) {
-    saveTasks([...tasks, item])
-    setAddItemModalOpen(false)
+    if (saveTasks([...tasks, item])) {
+      setAddItemModalOpen(false)
+      feedback.success('Your task has been added.')
+    }
   }
 
   /* Gemini AI schedule upload */
@@ -268,6 +521,11 @@ export default function Homepage() {
       setScheduleImportError(
         'Please upload a JPG, PNG, WEBP, or PDF file.'
       )
+
+      feedback.warning(
+        'Please upload a JPG, PNG, WEBP, or PDF file.'
+      )
+
       return
     }
 
@@ -275,6 +533,9 @@ export default function Homepage() {
       setScheduleImportError(
         'File size must not exceed 10 MB.'
       )
+
+      feedback.warning('File size must not exceed 10 MB.')
+
       return
     }
 
@@ -284,15 +545,22 @@ export default function Homepage() {
       setScheduleImportError(
         'Your session has expired. Please log in again.'
       )
+
+      feedback.error(
+        'Your session has expired. Please log in again.'
+      )
+
       return
     }
 
     setScheduleImportLoading(true)
+    feedback.loading('Reading your schedule…')
     setScheduleImportError('')
     setSchedulePreview([])
 
     try {
       const formData = new FormData()
+
       formData.append('file', file)
 
       const response = await fetch(
@@ -311,7 +579,9 @@ export default function Homepage() {
       try {
         result = await response.json()
       } catch {
-        throw new Error('The server returned an invalid response.')
+        throw new Error(
+          'The server returned an invalid response.'
+        )
       }
 
       if (!response.ok) {
@@ -341,16 +611,33 @@ export default function Homepage() {
         Sunday: 6,
       }
 
-      const convertedSchedules = extractedSchedules.map((item, index) => ({
-        id: `ai-${Date.now()}-${index}`,
-        day: dayMap[item.day],
-        name: typeof item.subject === 'string' ? item.subject.trim() : '',
-        start: typeof item.startTime === 'string' ? item.startTime.trim() : '',
-        end: typeof item.endTime === 'string' ? item.endTime.trim() : '',
-        room: typeof item.room === 'string' ? item.room.trim() : '',
-        instructor: typeof item.instructor === 'string' ? item.instructor.trim() : '',
-        color: 'blue',
-      }))
+      const convertedSchedules = extractedSchedules.map(
+        (item, index) => ({
+          id: `ai-${Date.now()}-${index}`,
+          day: dayMap[item.day],
+          name:
+            typeof item.subject === 'string'
+              ? item.subject.trim()
+              : '',
+          start:
+            typeof item.startTime === 'string'
+              ? item.startTime.trim()
+              : '',
+          end:
+            typeof item.endTime === 'string'
+              ? item.endTime.trim()
+              : '',
+          room:
+            typeof item.room === 'string'
+              ? item.room.trim()
+              : '',
+          instructor:
+            typeof item.instructor === 'string'
+              ? item.instructor.trim()
+              : '',
+          color: 'blue',
+        })
+      )
 
       const validSchedules = convertedSchedules.filter(item => (
         Number.isInteger(item.day) &&
@@ -369,10 +656,20 @@ export default function Homepage() {
       }
 
       setSchedulePreview(validSchedules)
+
+      feedback.info(
+        `${validSchedules.length} class${validSchedules.length === 1 ? '' : 'es'} found. Review the schedule before importing.`
+      )
     } catch (error) {
       console.error('Schedule extraction error:', error)
 
       setScheduleImportError(
+        error instanceof Error
+          ? error.message
+          : 'Could not process the uploaded schedule.'
+      )
+
+      feedback.error(
         error instanceof Error
           ? error.message
           : 'Could not process the uploaded schedule.'
@@ -385,17 +682,35 @@ export default function Homepage() {
   function confirmScheduleImport() {
     if (!schedulePreview.length) return
 
-    localStorage.setItem(
-      SCHEDULE_STORAGE_KEY,
-      JSON.stringify(schedulePreview)
-    )
+    if (!userId) {
+      feedback.error('Your account is still loading.')
+      return
+    }
 
-    setScheduleClasses(schedulePreview)
-    setScheduleTime(new Date())
-    setSchedulePreview([])
-    setScheduleImportError('')
-    setScheduleImportOpen(false)
-    setActiveNav('schedule')
+    try {
+      const storageKey = getUserStorageKey(
+        userId,
+        SCHEDULE_STORAGE_KEY
+      )
+
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify(schedulePreview)
+      )
+
+      setScheduleClasses(schedulePreview)
+      setScheduleTime(new Date())
+      setSchedulePreview([])
+      setScheduleImportError('')
+      setScheduleImportOpen(false)
+      setActiveNav('schedule')
+
+      feedback.success('Your classes have been imported.')
+    } catch (error) {
+      feedback.error(
+        error.message || 'Could not save the imported schedule.'
+      )
+    }
   }
 
   function cancelSchedulePreview() {
@@ -462,15 +777,38 @@ export default function Homepage() {
     }
   }, [scheduleImportOpen, scheduleImportLoading])
 
-  function handleLogout() {
-    localStorage.removeItem('skwela_user')
-    navigate('/login')
+  async function handleLogout() {
+    const confirmed = await feedback.confirm({
+      title: 'Sign out?',
+      message: 'You will need to sign in again to access your account.',
+      confirmLabel: 'Sign out',
+    })
+
+    if (!confirmed) return
+
+    try {
+      localStorage.removeItem('skwela_user')
+      localStorage.removeItem('skwela_token')
+
+      navigate('/login', {
+        state: {
+          authEntry: true,
+        },
+      })
+    } catch (error) {
+      feedback.error(
+        error.message || 'Could not sign out. Please try again.'
+      )
+    }
   }
 
   /* Active navigation */
 
   const [activeNav, setActiveNav] = useState(() => (
-    Object.prototype.hasOwnProperty.call(PAGE_TITLES, location.state?.activePage)
+    Object.prototype.hasOwnProperty.call(
+      PAGE_TITLES,
+      location.state?.activePage
+    )
       ? location.state.activePage
       : 'home'
   ))
@@ -480,9 +818,9 @@ export default function Homepage() {
   }, [activeNav])
 
   function handleNavigate(page) {
-    if (page === 'home') {
-      setTasks(loadHomeTasks())
-      setScheduleClasses(readScheduleClasses())
+    if (page === 'home' && userId) {
+      setTasks(readUserArray(userId, 'te_items'))
+      setScheduleClasses(readScheduleClasses(userId))
       setScheduleTime(new Date())
     }
 
@@ -495,7 +833,8 @@ export default function Homepage() {
   const totalTasks = tasks.length
 
   const currentMinutes =
-    scheduleTime.getHours() * 60 + scheduleTime.getMinutes()
+    scheduleTime.getHours() * 60 +
+    scheduleTime.getMinutes()
 
   const todayIndex = (scheduleTime.getDay() + 6) % 7
 
@@ -545,16 +884,73 @@ export default function Homepage() {
         ? `You had ${todayClasses.length} ${todayClasses.length === 1 ? 'class' : 'classes'} today.`
         : 'Enjoy your break, bro.'
 
+  /* Account loading and error screens */
+
+  if (accountLoading) {
+    return (
+      <div
+        className="home-page"
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <p>Loading your account...</p>
+      </div>
+    )
+  }
+
+  if (accountError || !userId) {
+    return (
+      <div
+        className="home-page"
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '12px',
+        }}
+      >
+        <h2>Unable to load your account</h2>
+
+        <p>
+          {accountError || 'Please sign in again.'}
+        </p>
+
+        <button
+          type="button"
+          onClick={() => navigate('/login', {
+            state: {
+              authEntry: true,
+            },
+          })}
+        >
+          Return to Login
+        </button>
+      </div>
+    )
+  }
+
   /* Render */
 
   return (
-    <div className={`home-page${activeNav === 'home' ? ' home-mode' : ''}${activeNav === 'study' ? ' study-mode' : ''}${activeNav === 'gwa' ? ' gwa-mode' : ''}${activeNav === 'schedule' ? ' schedule-mode' : ''}${activeNav === 'tasks' ? ' tasks-mode' : ''}`}>
-
+    <div
+      className={`home-page${activeNav === 'home' ? ' home-mode' : ''}${activeNav === 'study' ? ' study-mode' : ''}${activeNav === 'gwa' ? ' gwa-mode' : ''}${activeNav === 'schedule' ? ' schedule-mode' : ''}${activeNav === 'tasks' ? ' tasks-mode' : ''}`}
+    >
       {/* Sidebar */}
 
       <aside className="home-sidebar">
         <div className="home-sidebar-brand">
-          <img className="owl" src={startImage} alt="" />
+          <img
+            className="owl"
+            src={startImage}
+            alt=""
+          />
+
           <span>ESKWELA TA</span>
         </div>
 
@@ -566,11 +962,18 @@ export default function Homepage() {
 
         <div className="home-sidebar-footer">
           <div className="home-sidebar-user">
-            <div className="user-avatar">{initials}</div>
+            <div className="user-avatar">
+              {initials}
+            </div>
 
             <div className="user-info">
-              <div className="user-name">{displayName}</div>
-              <div className="user-role">Student</div>
+              <div className="user-name">
+                {displayName}
+              </div>
+
+              <div className="user-role">
+                Student
+              </div>
             </div>
           </div>
         </div>
@@ -578,7 +981,9 @@ export default function Homepage() {
 
       {/* Top Bar */}
 
-      <header className={`home-topbar${['home', 'study', 'gwa'].includes(activeNav) ? ' home-topbar-themed' : ''}${activeNav === 'study' ? ' study-topbar' : ''}${activeNav === 'gwa' ? ' gwa-topbar' : ''}`}>
+      <header
+        className={`home-topbar${['home', 'study', 'gwa'].includes(activeNav) ? ' home-topbar-themed' : ''}${activeNav === 'study' ? ' study-topbar' : ''}${activeNav === 'gwa' ? ' gwa-topbar' : ''}`}
+      >
         <div className="home-topbar-left">
           <h1>{PAGE_TITLES[activeNav]}</h1>
 
@@ -616,11 +1021,27 @@ export default function Homepage() {
                 <ScheduleIcon />
               </button>
             </>
-          ) : attendanceEnabled && activeNav !== 'study' && activeNav !== 'gwa' ? (
+          ) : attendanceEnabled &&
+            activeNav !== 'study' &&
+            activeNav !== 'gwa' ? (
             <div className="topbar-streak">
-              <svg className="topbar-streak-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 2.5C9.4 6.3 5.2 11 5.2 15.1a6.8 6.8 0 0 0 13.6 0C18.8 11 14.6 6.3 12 2.5Z" fill="currentColor" />
-                <path d="M9 16.5a3 3 0 0 0 3 3" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" />
+              <svg
+                className="topbar-streak-icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  d="M12 2.5C9.4 6.3 5.2 11 5.2 15.1a6.8 6.8 0 0 0 13.6 0C18.8 11 14.6 6.3 12 2.5Z"
+                  fill="currentColor"
+                />
+
+                <path
+                  d="M9 16.5a3 3 0 0 0 3 3"
+                  fill="none"
+                  stroke="#fff"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
               </svg>
 
               <strong>{streak}</strong>
@@ -629,7 +1050,10 @@ export default function Homepage() {
           ) : null}
 
           {activeNav !== 'home' && (
-            <div style={{ position: 'relative' }} ref={settingsRef}>
+            <div
+              style={{ position: 'relative' }}
+              ref={settingsRef}
+            >
               <button
                 className="topbar-btn"
                 type="button"
@@ -643,21 +1067,28 @@ export default function Homepage() {
 
               {settingsOpen && (
                 <div className="settings-dropdown">
-                  <button onClick={() => setSettingsOpen(false)}>
+                  <button
+                    onClick={() => setSettingsOpen(false)}
+                  >
                     👤 &nbsp;Profile
                   </button>
 
-                  <button onClick={() => {
-                    setSettingsOpen(false)
-                    navigate('/settings')
-                  }}>
+                  <button
+                    onClick={() => {
+                      setSettingsOpen(false)
+                      navigate('/settings')
+                    }}
+                  >
                     <SettingsGearIcon />
                     Settings
                   </button>
 
                   <hr />
 
-                  <button className="danger" onClick={handleLogout}>
+                  <button
+                    className="danger"
+                    onClick={handleLogout}
+                  >
                     🚪 &nbsp;Sign out
                   </button>
                 </div>
@@ -669,8 +1100,9 @@ export default function Homepage() {
 
       {/* Main Content */}
 
-      <main className={`home-content${['study', 'gwa'].includes(activeNav) ? ' has-themed-topbar' : ''}${activeNav === 'schedule' ? ' schedule-content' : ''}`}>
-
+      <main
+        className={`home-content${['study', 'gwa'].includes(activeNav) ? ' has-themed-topbar' : ''}${activeNav === 'schedule' ? ' schedule-content' : ''}`}
+      >
         {activeNav === 'tasks' && <TasksEvents />}
 
         {activeNav === 'schedule' && <Schedule />}
@@ -686,7 +1118,9 @@ export default function Homepage() {
             {/* Hero */}
 
             <section className="home-hero">
-              <div className="home-hero-brand">ESKWELA TA</div>
+              <div className="home-hero-brand">
+                ESKWELA TA
+              </div>
 
               <img
                 className="home-mascot"
@@ -703,10 +1137,23 @@ export default function Homepage() {
               <div className="home-hero-spacer" />
 
               {attendanceEnabled && (
-                <div className="home-hero-streak" aria-label={`${streak} day streak`}>
+                <div
+                  className="home-hero-streak"
+                  aria-label={`${streak} day streak`}
+                >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 2.5C9.4 6.3 5.2 11 5.2 15.1a6.8 6.8 0 0 0 13.6 0C18.8 11 14.6 6.3 12 2.5Z" fill="currentColor" />
-                    <path d="M9 16.5a3 3 0 0 0 3 3" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" />
+                    <path
+                      d="M12 2.5C9.4 6.3 5.2 11 5.2 15.1a6.8 6.8 0 0 0 13.6 0C18.8 11 14.6 6.3 12 2.5Z"
+                      fill="currentColor"
+                    />
+
+                    <path
+                      d="M9 16.5a3 3 0 0 0 3 3"
+                      fill="none"
+                      stroke="#fff"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
                   </svg>
 
                   <span>{streak}</span>
@@ -729,14 +1176,30 @@ export default function Homepage() {
             {/* Two-column grid */}
 
             <div className="home-grid">
-
               {/* Left */}
 
               <div>
                 <div className="home-today">
-                  <svg className="home-today-icon" viewBox="0 0 32 32" aria-hidden="true">
-                    <path d="M4 7.5h8a6 6 0 0 1 6 6v13a5 5 0 0 0-5-4H4zM28 7.5h-8a6 6 0 0 0-2 0M18 26.5a5 5 0 0 1 5-4h5v-15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
-                    <path d="M18 13.5v13a5 5 0 0 1 5-4h5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+                  <svg
+                    className="home-today-icon"
+                    viewBox="0 0 32 32"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M4 7.5h8a6 6 0 0 1 6 6v13a5 5 0 0 0-5-4H4zM28 7.5h-8a6 6 0 0 0-2 0M18 26.5a5 5 0 0 1 5-4h5v-15"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinejoin="round"
+                    />
+
+                    <path
+                      d="M18 13.5v13a5 5 0 0 1 5-4h5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinejoin="round"
+                    />
                   </svg>
 
                   <div>
@@ -749,11 +1212,30 @@ export default function Homepage() {
                   className="home-note"
                   onClick={() => setNoteModalOpen(true)}
                 >
-                  <div className="home-note-icon" aria-hidden="true">
+                  <div
+                    className="home-note-icon"
+                    aria-hidden="true"
+                  >
                     <svg viewBox="0 0 24 24">
-                      <path d="M4 4h13v13H4z" fill="none" stroke="currentColor" strokeWidth="2" />
-                      <path d="m9 15 1.2-3.2L18.6 3.4a1.7 1.7 0 0 1 2.4 2.4l-8.4 8.4L9 15Z" fill="currentColor" />
-                      <path d="M7 20h13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                      <path
+                        d="M4 4h13v13H4z"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      />
+
+                      <path
+                        d="m9 15 1.2-3.2L18.6 3.4a1.7 1.7 0 0 1 2.4 2.4l-8.4 8.4L9 15Z"
+                        fill="currentColor"
+                      />
+
+                      <path
+                        d="M7 20h13"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
                     </svg>
                   </div>
 
@@ -772,9 +1254,9 @@ export default function Homepage() {
                       Classes
                     </div>
 
-                    <span className="home-card-count">
-                      {nearestUpcomingClass ? '0/1' : '0/0'}
-                    </span>
+                   <span className="home-card-count">
+                    {upcomingClasses.length}
+                  </span>
                   </div>
 
                   {!nearestUpcomingClass ? (
@@ -782,7 +1264,14 @@ export default function Homepage() {
                       <div className="home-empty">
                         <span aria-hidden="true">
                           <svg viewBox="0 0 24 24">
-                            <path d="M7 3h10l-1 5 4 3v2H4v-2l4-3-1-5ZM8 13l1.5 3h5L16 13M7 20h10M9 16v2m6-2v2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
+                            <path
+                              d="M7 3h10l-1 5 4 3v2H4v-2l4-3-1-5ZM8 13l1.5 3h5L16 13M7 20h10M9 16v2m6-2v2"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinejoin="round"
+                              strokeLinecap="round"
+                            />
                           </svg>
                         </span>
 
@@ -790,9 +1279,17 @@ export default function Homepage() {
                       </div>
                     </div>
                   ) : (
-                    <div className="home-card-body home-class-list" aria-label="Next upcoming class">
-                      <div className="home-class-item" key={nearestUpcomingClass.id}>
-                        <div className={`schedule-dot ${nearestUpcomingClass.color || 'blue'}`} />
+                    <div
+                      className="home-card-body home-class-list"
+                      aria-label="Next upcoming class"
+                    >
+                      <div
+                        className="home-class-item"
+                        key={nearestUpcomingClass.id}
+                      >
+                        <div
+                          className={`schedule-dot ${nearestUpcomingClass.color || 'blue'}`}
+                        />
 
                         <div className="home-class-info">
                           <div className="schedule-name">
@@ -800,10 +1297,17 @@ export default function Homepage() {
                           </div>
 
                           <div className="schedule-time">
-                            {nearestUpcomingClass.startsAt.toDateString() === scheduleTime.toDateString()
+                            {nearestUpcomingClass.startsAt.toDateString() ===
+                            scheduleTime.toDateString()
                               ? ''
-                              : `${nearestUpcomingClass.startsAt.toLocaleDateString(undefined, { weekday: 'short' })} · `}
-                            {formatScheduleTime(nearestUpcomingClass.start)} – {formatScheduleTime(nearestUpcomingClass.end)}
+                              : `${nearestUpcomingClass.startsAt.toLocaleDateString(
+                                  undefined,
+                                  { weekday: 'short' }
+                                )} · `}
+
+                            {formatScheduleTime(nearestUpcomingClass.start)}
+                            {' – '}
+                            {formatScheduleTime(nearestUpcomingClass.end)}
                           </div>
 
                           <div className="home-class-status upcoming">
@@ -834,7 +1338,14 @@ export default function Homepage() {
                       <div className="home-empty">
                         <span aria-hidden="true">
                           <svg viewBox="0 0 24 24">
-                            <path d="M8 5H6a2 2 0 0 0-2 2v13h16V7a2 2 0 0 0-2-2h-2M9 3h6v4H9zM8 11h8m-8 4h8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" />
+                            <path
+                              d="M8 5H6a2 2 0 0 0-2 2v13h16V7a2 2 0 0 0-2-2h-2M9 3h6v4H9zM8 11h8m-8 4h8"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.7"
+                              strokeLinejoin="round"
+                              strokeLinecap="round"
+                            />
                           </svg>
                         </span>
 
@@ -850,7 +1361,10 @@ export default function Homepage() {
                           new Date(task.due) < new Date()
 
                         return (
-                          <div key={task.id} className="home-task-item">
+                          <div
+                            key={task.id}
+                            className="home-task-item"
+                          >
                             <button
                               className={`task-check${task.done ? ' done' : ''}`}
                               onClick={() => toggleTask(task.id)}
@@ -859,18 +1373,26 @@ export default function Homepage() {
                             </button>
 
                             <div className="task-info">
-                              <div className={`task-name${task.done ? ' done' : ''}`}>
+                              <div
+                                className={`task-name${task.done ? ' done' : ''}`}
+                              >
                                 {task.name}
                               </div>
 
                               {task.due && (
-                                <div className={`task-due${isOverdue ? ' overdue' : ''}`}>
+                                <div
+                                  className={`task-due${isOverdue ? ' overdue' : ''}`}
+                                >
                                   {isOverdue ? '⚠ ' : ''}
-                                  Due: {new Date(task.due).toLocaleDateString('en-PH', {
-                                    month: 'short',
-                                    day: 'numeric',
-                                    year: 'numeric',
-                                  })}
+                                  Due:{' '}
+                                  {new Date(task.due).toLocaleDateString(
+                                    'en-PH',
+                                    {
+                                      month: 'short',
+                                      day: 'numeric',
+                                      year: 'numeric',
+                                    }
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -900,7 +1422,6 @@ export default function Homepage() {
               {/* Right */}
 
               <div className="home-right">
-
                 {/* Quick stats */}
 
                 <div className="home-card">
@@ -913,24 +1434,44 @@ export default function Homepage() {
 
                   <div className="stat-grid">
                     <div className="stat-box">
-                      <div className="stat-num">{totalTasks}</div>
-                      <div className="stat-label">Total Tasks</div>
+                      <div className="stat-num">
+                        {totalTasks}
+                      </div>
+
+                      <div className="stat-label">
+                        Total Tasks
+                      </div>
                     </div>
 
                     <div className="stat-box">
-                      <div className="stat-num">{doneTasks}</div>
-                      <div className="stat-label">Completed</div>
+                      <div className="stat-num">
+                        {doneTasks}
+                      </div>
+
+                      <div className="stat-label">
+                        Completed
+                      </div>
                     </div>
 
                     <div className="stat-box">
-                      <div className="stat-num">{totalTasks - doneTasks}</div>
-                      <div className="stat-label">Remaining</div>
+                      <div className="stat-num">
+                        {totalTasks - doneTasks}
+                      </div>
+
+                      <div className="stat-label">
+                        Remaining
+                      </div>
                     </div>
 
                     {attendanceEnabled && (
                       <div className="stat-box">
-                        <div className="stat-num">{streak}</div>
-                        <div className="stat-label">Day Streak</div>
+                        <div className="stat-num">
+                          {streak}
+                        </div>
+
+                        <div className="stat-label">
+                          Day Streak
+                        </div>
                       </div>
                     )}
                   </div>
@@ -954,15 +1495,24 @@ export default function Homepage() {
                           classItem.endsAt > scheduleTime
 
                         const dayLabel =
-                          classItem.startsAt.toDateString() === scheduleTime.toDateString()
+                          classItem.startsAt.toDateString() ===
+                          scheduleTime.toDateString()
                             ? 'Today'
-                            : classItem.startsAt.toLocaleDateString(undefined, {
-                                weekday: 'short',
-                              })
+                            : classItem.startsAt.toLocaleDateString(
+                                undefined,
+                                {
+                                  weekday: 'short',
+                                }
+                              )
 
                         return (
-                          <div key={classItem.id} className="schedule-item">
-                            <div className={`schedule-dot ${classItem.color || 'blue'}`} />
+                          <div
+                            key={classItem.id}
+                            className="schedule-item"
+                          >
+                            <div
+                              className={`schedule-dot ${classItem.color || 'blue'}`}
+                            />
 
                             <div className="schedule-info">
                               <div className="schedule-name">
@@ -1007,8 +1557,13 @@ export default function Homepage() {
                   </div>
 
                   <div className="home-card-body">
-                    <p className="home-verse-text">{verse.text}</p>
-                    <p className="home-verse-reference">{verse.ref}</p>
+                    <p className="home-verse-text">
+                      {verse.text}
+                    </p>
+
+                    <p className="home-verse-reference">
+                      {verse.ref}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -1017,12 +1572,16 @@ export default function Homepage() {
         )}
       </main>
 
-      <Navbar activePage={activeNav} onNavigate={handleNavigate} />
+      <Navbar
+        activePage={activeNav}
+        onNavigate={handleNavigate}
+      />
 
       <ClassReminderNotification
         classItem={nearestUpcomingClass}
         displayName={displayName}
         scheduleTime={scheduleTime}
+        userId={userId}
       />
 
       {/* Quick Actions */}
@@ -1030,7 +1589,10 @@ export default function Homepage() {
       {activeNav === 'home' && (
         <>
           {quickActionsOpen && (
-            <div className="home-quick-actions" aria-label="Quick actions">
+            <div
+              className="home-quick-actions"
+              aria-label="Quick actions"
+            >
               <button
                 type="button"
                 className="home-quick-action"
@@ -1069,9 +1631,17 @@ export default function Homepage() {
           <button
             className={`home-floating-add${quickActionsOpen ? ' open' : ''}`}
             type="button"
-            aria-label={quickActionsOpen ? 'Close quick actions' : 'Open quick actions'}
+            aria-label={
+              quickActionsOpen
+                ? 'Close quick actions'
+                : 'Open quick actions'
+            }
             aria-expanded={quickActionsOpen}
-            title={quickActionsOpen ? 'Close quick actions' : 'Open quick actions'}
+            title={
+              quickActionsOpen
+                ? 'Close quick actions'
+                : 'Open quick actions'
+            }
             onClick={() => setQuickActionsOpen(open => !open)}
           >
             {quickActionsOpen ? '×' : '+'}
@@ -1118,7 +1688,9 @@ export default function Homepage() {
                 </svg>
               </button>
 
-              <h2 id="schedule-import-title">Import Schedule</h2>
+              <h2 id="schedule-import-title">
+                Import Schedule
+              </h2>
 
               <span aria-hidden="true" />
             </header>
@@ -1151,7 +1723,13 @@ export default function Homepage() {
                   disabled={scheduleImportLoading}
                 />
 
-                <p style={{ textAlign: 'center', fontSize: '13px', marginTop: '10px' }}>
+                <p
+                  style={{
+                    textAlign: 'center',
+                    fontSize: '13px',
+                    marginTop: '10px',
+                  }}
+                >
                   Upload a schedule image or PDF.
                   <br />
                   JPG, PNG, WEBP, or PDF. Maximum 10 MB.
@@ -1160,20 +1738,33 @@ export default function Homepage() {
             )}
 
             {scheduleImportLoading && (
-              <div style={{ padding: '20px', textAlign: 'center' }}>
+              <div
+                style={{
+                  padding: '20px',
+                  textAlign: 'center',
+                }}
+              >
                 <p>AI is analyzing your schedule...</p>
                 <p>Please wait. This may take a moment.</p>
               </div>
             )}
 
             {scheduleImportError && (
-              <p className="schedule-import-error" role="alert">
+              <p
+                className="schedule-import-error"
+                role="alert"
+              >
                 {scheduleImportError}
               </p>
             )}
 
             {schedulePreview.length > 0 && (
-              <div style={{ marginTop: '20px', width: '100%' }}>
+              <div
+                style={{
+                  marginTop: '20px',
+                  width: '100%',
+                }}
+              >
                 <h3>Extracted Schedule</h3>
 
                 <p>
@@ -1181,7 +1772,12 @@ export default function Homepage() {
                   Review them before saving.
                 </p>
 
-                <div style={{ maxHeight: '280px', overflowY: 'auto' }}>
+                <div
+                  style={{
+                    maxHeight: '280px',
+                    overflowY: 'auto',
+                  }}
+                >
                   {schedulePreview.map(item => (
                     <div
                       key={item.id}
@@ -1197,7 +1793,9 @@ export default function Homepage() {
                       <p>{WEEKDAYS[item.day]}</p>
 
                       <p>
-                        {formatScheduleTime(item.start)} - {formatScheduleTime(item.end)}
+                        {formatScheduleTime(item.start)}
+                        {' - '}
+                        {formatScheduleTime(item.end)}
                       </p>
 
                       <p>
@@ -1211,11 +1809,13 @@ export default function Homepage() {
                   ))}
                 </div>
 
-                <div style={{
-                  display: 'flex',
-                  gap: '10px',
-                  marginTop: '15px',
-                }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: '10px',
+                    marginTop: '15px',
+                  }}
+                >
                   <button
                     type="button"
                     className="schedule-import-manual"
@@ -1237,7 +1837,9 @@ export default function Homepage() {
 
             {!schedulePreview.length && (
               <>
-                <span className="schedule-import-or">Or</span>
+                <span className="schedule-import-or">
+                  Or
+                </span>
 
                 <button
                   className="schedule-import-manual"
@@ -1277,17 +1879,31 @@ export default function Homepage() {
             }
           }}
         >
-          <div className="modal-box" role="dialog" aria-modal="true">
+          <div
+            className="modal-box"
+            role="dialog"
+            aria-modal="true"
+          >
             <h2>📝 Make a Study Note</h2>
 
             <div className="note-modal-body">
-              <label className="note-upload-zone" htmlFor="pdf-upload">
+              <label
+                className="note-upload-zone"
+                htmlFor="pdf-upload"
+              >
                 <span>📄</span>
 
-                {uploadedFile
-                  ? <span className="note-upload-name">✓ {uploadedFile.name}</span>
-                  : <>Click to upload a PDF<br /><small>or drag and drop it here</small></>
-                }
+                {uploadedFile ? (
+                  <span className="note-upload-name">
+                    ✓ {uploadedFile.name}
+                  </span>
+                ) : (
+                  <>
+                    Click to upload a PDF
+                    <br />
+                    <small>or drag and drop it here</small>
+                  </>
+                )}
 
                 <input
                   id="pdf-upload"
@@ -1315,10 +1931,15 @@ export default function Homepage() {
                 disabled={!uploadedFile}
                 style={{
                   opacity: uploadedFile ? 1 : 0.5,
-                  cursor: uploadedFile ? 'pointer' : 'not-allowed',
+                  cursor: uploadedFile
+                    ? 'pointer'
+                    : 'not-allowed',
                 }}
                 onClick={() => {
-                  alert(`"${uploadedFile.name}" uploaded! (PDF conversion coming soon)`)
+                  feedback.info(
+                    'PDF-to-note conversion is not available yet. Your selected file has not been uploaded.'
+                  )
+
                   setNoteModalOpen(false)
                   setUploadedFile(null)
                 }}

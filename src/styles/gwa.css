@@ -272,6 +272,181 @@
   box-shadow: 0 24px 70px rgba(13, 36, 61, 0.24);
 }
 
+.gwa-workflow-picker {
+  width: min(500px, 100%);
+  padding: 22px;
+}
+
+.gwa-workflow-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.gwa-workflow-header h2 {
+  margin: 0 0 5px;
+  color: #172b42;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.gwa-workflow-header p {
+  color: #71859a;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.gwa-workflow-header > button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: #f3f6f9;
+  color: #617386;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.gwa-workflow-header > button:hover {
+  background: #e8eef5;
+  color: #243b53;
+}
+
+.gwa-workflow-options {
+  display: grid;
+  gap: 12px;
+}
+
+.gwa-workflow-option {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 104px;
+  border: 1px solid #dfeaf4;
+  border-radius: 14px;
+  background: #fbfdff;
+  padding: 16px;
+  color: #26394d;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.gwa-workflow-option:hover {
+  transform: translateY(-2px);
+  border-color: #9dc8ed;
+  background: #f4f9ff;
+  box-shadow: 0 8px 20px rgba(22, 105, 179, 0.1);
+}
+
+.gwa-workflow-option:active { transform: translateY(0); }
+
+.gwa-workflow-option:focus-visible {
+  outline: 3px solid rgba(51, 133, 214, 0.24);
+  outline-offset: 2px;
+}
+
+.gwa-workflow-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 14px;
+  background: #eaf5ff;
+  color: #1478cf;
+}
+
+.gwa-workflow-icon svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gwa-workflow-option--manual .gwa-workflow-icon {
+  background: #edf2ff;
+  color: #5b65c9;
+}
+
+.gwa-workflow-copy {
+  display: grid;
+  gap: 5px;
+}
+
+.gwa-workflow-copy strong {
+  color: #245c91;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.gwa-workflow-option--manual .gwa-workflow-copy strong {
+  color: #4a56b2;
+}
+
+.gwa-workflow-copy small {
+  color: #71859a;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.gwa-workflow-arrow {
+  color: #8ca4ba;
+  font-size: 23px;
+  line-height: 1;
+}
+
+.gwa-workflow-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0;
+}
+
+.gwa-workflow-header-actions .gwa-workflow-back {
+  display: inline-flex;
+  width: auto;
+  min-height: 34px;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #d7e1e9;
+  border-radius: 9px;
+  background: #fff;
+  padding: 0 10px;
+  color: #526b82;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.gwa-workflow-back:hover {
+  border-color: #a9c8e3;
+  background: #f4f9ff;
+  color: #245c91;
+}
+
+.gwa-workflow-back:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .gwa-calculator-header {
   display: flex;
   align-items: center;
@@ -284,6 +459,7 @@
 }
 
 .gwa-calculator-header > div { min-width: 0; }
+.gwa-calculator-header > div:first-child { flex: 1 1 auto; }
 
 .gwa-calculator-header h2 {
   margin: 0;
@@ -473,6 +649,10 @@
 .gwa-calculator-actions .gwa-calculate { grid-area: calculate; }
 .gwa-calculator-actions .gwa-reset { grid-area: reset; }
 .gwa-calculator-actions .gwa-save-semester { grid-area: save; }
+.gwa-calculator-actions--upload {
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 0.7fr) minmax(110px, 1.2fr);
+  grid-template-areas: "calculate reset save";
+}
 .gwa-calculator-actions .gwa-calculator-add {
   border: 1px solid #cfe0f0;
   background: #f7fbff;
@@ -545,11 +725,23 @@
   .gwa-calculator-header { margin-bottom: 15px; padding-bottom: 13px; }
   .gwa-calculator-header h2 { font-size: 17px; }
   .gwa-calculator-header p { font-size: 10px; }
+  .gwa-workflow-picker { padding: 18px 15px; }
+  .gwa-workflow-header h2 { font-size: 17px; }
+  .gwa-workflow-option { grid-template-columns: 42px minmax(0, 1fr) 12px; gap: 10px; min-height: 96px; padding: 12px; }
+  .gwa-workflow-icon { width: 42px; height: 42px; border-radius: 12px; }
+  .gwa-workflow-copy strong { font-size: 12px; }
+  .gwa-workflow-copy small { font-size: 10px; }
+  .gwa-workflow-header-actions { gap: 5px; }
+  .gwa-workflow-header-actions .gwa-workflow-back { padding: 0 7px; font-size: 10px; }
   .gwa-calculator-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas: "calculate calculate" "add reset" "save save";
     gap: 8px;
     margin-top: 14px;
+  }
+  .gwa-calculator-actions--upload {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "calculate calculate" "reset save";
   }
   .gwa-calculator-actions button { min-height: 40px; padding-right: 8px; padding-left: 8px; font-size: 11px; }
   .gwa-calculator-actions .gwa-calculator-add { padding: 0 7px; }
@@ -564,10 +756,9 @@
 @media (max-width: 480px) {
   .gwa-calculator-columns { display: none; }
   .gwa-calculator-row:not(.gwa-calculator-columns) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px;
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) 56px 70px 30px;
+    gap: 6px;
   }
-  .gwa-calculator-row:not(.gwa-calculator-columns) input:first-child { grid-column: 1 / -1; }
-  .gwa-calculator-row input { height: 40px; padding: 0 9px; font-size: 12px; }
+  .gwa-calculator-row input { height: 40px; padding: 0 7px; font-size: 11px; }
   .gwa-calculator-row > button { width: 30px; height: 32px; }
 }

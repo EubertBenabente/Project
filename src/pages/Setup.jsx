@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import startImage from "../assets/start-transparent.png";
@@ -5,6 +6,7 @@ import nameStepImage from "../assets/start1-transparent.png";
 import owl1Image from "../assets/owl1-transparent.png";
 import owl2Image from "../assets/owl2-transparent.png";
 import "../styles/Set.css";
+import { useFeedback } from "../components/feedback-context.js";
 
 const steps = [
   { title: "Ready to set up your classes?", text: "Manage your schedule, tasks, and grade in one place." },
@@ -19,8 +21,26 @@ const steps = [
   { title: "Setting the class for you...", text: "", field: "finish" },
 ];
 
+function getStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem("skwela_user") || "null");
+  } catch {
+    return null;
+  }
+}
+
+function getSetupStorageKey() {
+  const user = getStoredUser();
+
+  return user?.id
+    ? `skwela_${user.id}_setup`
+    : "skwela_setup_guest";
+}
+
 export default function Setup() {
   const navigate = useNavigate();
+  const feedback = useFeedback();
+
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState("");
@@ -40,6 +60,7 @@ export default function Setup() {
   const [testingSound, setTestingSound] = useState(false);
 
   const current = steps[step];
+
   const stepImage =
     current.field === "name"
       ? nameStepImage
@@ -67,14 +88,13 @@ export default function Setup() {
     setWidgets((selected) =>
       selected.includes(value)
         ? selected.filter((item) => item !== value)
-        : [...selected, value],
+        : [...selected, value]
     );
   }
 
   function finishSetup() {
-    localStorage.setItem(
-      "skwela_setup",
-      JSON.stringify({
+    try {
+      const setupData = {
         name: name.trim(),
         setupComplete: true,
         theme,
@@ -89,19 +109,37 @@ export default function Setup() {
         notificationStyle,
         volume,
         widgets,
-      }),
-    );
+      };
+
+      localStorage.setItem(
+        getSetupStorageKey(),
+        JSON.stringify(setupData)
+      );
+
+      document.documentElement.dataset.theme = theme.toLowerCase();
+
+      return true;
+    } catch (error) {
+      feedback.error(error.message || "Your setup could not be saved.");
+      return false;
+    }
   }
 
   function continueSetup() {
-    if (step === steps.length - 1) {
-      return;
-    }
+    if (step === steps.length - 1) return;
+
     if (current.field === "name" && !name.trim()) {
       setNameError("Please enter your name to continue.");
+      feedback.warning("Please enter your name to continue.");
       return;
     }
-    if (current.field === "summary") finishSetup();
+
+    if (current.field === "summary") {
+      if (!finishSetup()) return;
+
+      feedback.success("Your preferences have been saved.");
+    }
+
     setStep((value) => value + 1);
   }
 
@@ -112,15 +150,24 @@ export default function Setup() {
 
   return (
     <main className="setup-page">
-      <section className={`setup-card ${theme === "Dark" ? "setup-theme-dark" : ""}`} aria-label="Eskwela Ta setup">
+      <section
+        className={`setup-card ${theme === "Dark" ? "setup-theme-dark" : ""}`}
+        aria-label="Eskwela Ta setup"
+      >
         <header className="setup-header">
           {step > 0 ? (
-            <button className="setup-back" type="button" onClick={goBack} aria-label="Go back">
+            <button
+              className="setup-back"
+              type="button"
+              onClick={goBack}
+              aria-label="Go back"
+            >
               ←
             </button>
           ) : (
             <span className="setup-back-spacer" />
           )}
+
           <div
             className="setup-progress"
             role="progressbar"
@@ -134,15 +181,17 @@ export default function Setup() {
         </header>
 
         <div className="setup-content">
-          <img
-            className="setup-logo"
-            src={stepImage}
-            alt="Eskwela Ta"
-          />
+          <img className="setup-logo" src={stepImage} alt="Eskwela Ta" />
+
           <h1>{current.title}</h1>
           <p className="setup-description">{current.text}</p>
+
           {step === 0 && (
-            <Link className="setup-auth-link" to="/login" state={{ authEntry: true }}>
+            <Link
+              className="setup-auth-link"
+              to="/login"
+              state={{ authEntry: true }}
+            >
               Already have an account? Sign in and skip this
             </Link>
           )}
@@ -162,7 +211,11 @@ export default function Setup() {
                 aria-invalid={Boolean(nameError)}
                 aria-describedby={nameError ? "setup-name-error" : undefined}
               />
-              {nameError && <small id="setup-name-error" className="setup-name-error" role="alert">{nameError}</small>}
+              {nameError && (
+                <small id="setup-name-error" className="setup-name-error" role="alert">
+                  {nameError}
+                </small>
+              )}
             </label>
           )}
 
@@ -202,26 +255,46 @@ export default function Setup() {
 
           {current.field === "notifications" && (
             <div className="setup-alert-list">
-              <button type="button" className={notifications ? "selected" : ""} onClick={() => setNotifications((value) => !value)}>
+              <button
+                type="button"
+                className={notifications ? "selected" : ""}
+                onClick={() => setNotifications((value) => !value)}
+              >
                 <span>
                   <strong>Notifications</strong>
                   <small>We’ll let you know when important classes or tasks are coming up.</small>
                 </span>
-                <span className="setup-alert-status">{notifications ? "Granted" : "Not Granted"}</span>
+                <span className="setup-alert-status">
+                  {notifications ? "Granted" : "Not Granted"}
+                </span>
               </button>
-              <button type="button" className={batteryAllowed ? "setup-alert-optimization selected" : "setup-alert-optimization"} onClick={() => setBatteryAllowed((value) => !value)}>
+
+              <button
+                type="button"
+                className={batteryAllowed ? "setup-alert-optimization selected" : "setup-alert-optimization"}
+                onClick={() => setBatteryAllowed((value) => !value)}
+              >
                 <span>
                   <strong>Battery Optimization</strong>
                   <small>Reminders arriving later. This can delay them.</small>
                 </span>
-                <span className="setup-alert-status">{batteryAllowed ? "Allow" : "Not Allow"}</span>
+                <span className="setup-alert-status">
+                  {batteryAllowed ? "Allow" : "Not Allow"}
+                </span>
               </button>
-              <button type="button" className={dndDisabled ? "setup-alert-disabled" : ""} onClick={() => setDndDisabled((value) => !value)}>
+
+              <button
+                type="button"
+                className={dndDisabled ? "setup-alert-disabled" : ""}
+                onClick={() => setDndDisabled((value) => !value)}
+              >
                 <span>
                   <strong>Do Not Disturb</strong>
                   <small>So classes or assignments won't be silent at night.</small>
                 </span>
-                <span className="setup-alert-status setup-alert-status-danger">{dndDisabled ? "Disabled" : "Disable"}</span>
+                <span className="setup-alert-status setup-alert-status-danger">
+                  {dndDisabled ? "Disabled" : "Disable"}
+                </span>
               </button>
             </div>
           )}
@@ -238,6 +311,7 @@ export default function Setup() {
                   <small>Remind before class starts</small>
                 </span>
               </button>
+
               <button
                 type="button"
                 className={beforeClassReminder ? "selected" : ""}
@@ -250,6 +324,7 @@ export default function Setup() {
               </button>
 
               <small className="setup-reminder-label">Notify me before class</small>
+
               <div className="setup-reminder-times">
                 {[5, 10, 15, 20, 30].map((minutes) => (
                   <button
@@ -300,6 +375,7 @@ export default function Setup() {
                   </span>
                 </button>
               ))}
+
               <label className="setup-volume">
                 <span>Volume</span>
                 <strong>{volume}%</strong>
@@ -312,6 +388,7 @@ export default function Setup() {
                   aria-label="Notification volume"
                 />
               </label>
+
               <button
                 type="button"
                 className="setup-test-sound"
@@ -373,7 +450,11 @@ export default function Setup() {
         {current.field !== "finish" && (
           <footer className="setup-footer">
             <button type="button" className="setup-button" onClick={continueSetup}>
-              {step === 0 ? "Let's get started!" : current.field === "summary" ? "Finish" : "Continue"}
+              {step === 0
+                ? "Let's get started!"
+                : current.field === "summary"
+                  ? "Finish"
+                  : "Continue"}
             </button>
           </footer>
         )}

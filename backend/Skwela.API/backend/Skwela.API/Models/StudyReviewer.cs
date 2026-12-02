@@ -1,3 +1,4 @@
+
 using System.ComponentModel.DataAnnotations;
 
 namespace Skwela.API.Models
@@ -18,6 +19,10 @@ namespace Skwela.API.Models
 
         [Required]
         public string SectionsJson { get; set; } = "[]";
+
+        public string? PdfFileName { get; set; }
+
+        public string? PdfStoragePath { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }

@@ -4,10 +4,24 @@ import { useNavigate } from "react-router-dom";
 import owlLogo from "../assets/owl-logo.png";
 import { getUserProfile } from "../services/api";
 import "../styles/settings.css";
+import { useFeedback } from "../components/feedback-context.js";
 
-function readObject(key) {
+function getUserStorageKey(userId, key) {
+  if (!userId) {
+    throw new Error("User account has not been identified.");
+  }
+
+  return `skwela_${userId}_${key}`;
+}
+
+function readObject(key, userId) {
+  if (!userId) return {};
+
   try {
-    const value = JSON.parse(localStorage.getItem(key) || "{}");
+    const value = JSON.parse(
+      localStorage.getItem(getUserStorageKey(userId, key)) || "{}"
+    );
+
     return value && typeof value === "object" && !Array.isArray(value)
       ? value
       : {};
@@ -20,7 +34,6 @@ function readUser() {
   try {
     return JSON.parse(localStorage.getItem("skwela_user"));
   } catch {
-    localStorage.removeItem("skwela_user");
     return null;
   }
 }
@@ -61,16 +74,14 @@ function SettingsIcon({ type }) {
 
 export default function Settings() {
   const navigate = useNavigate();
+  const feedback = useFeedback();
 
   const [user, setUser] = useState(readUser);
+  const [userId, setUserId] = useState(null);
+  const [accountLoading, setAccountLoading] = useState(true);
 
-  const [preferences, setPreferences] = useState(() =>
-    readObject("skwela_setup")
-  );
-
-  const [attendanceEnabled, setAttendanceEnabled] = useState(
-    () => localStorage.getItem("skwela_attendance_streak_enabled") !== "false"
-  );
+  const [preferences, setPreferences] = useState({});
+  const [attendanceEnabled, setAttendanceEnabled] = useState(true);
 
   const theme = preferences.theme === "Dark" ? "Dark" : "Light";
 
@@ -106,20 +117,63 @@ export default function Settings() {
     async function loadProfile() {
       const token = localStorage.getItem("skwela_token");
 
-      if (!token) return;
+      if (!token) {
+        if (isMounted) {
+          setUser(null);
+          setUserId(null);
+          setPreferences({});
+          setAttendanceEnabled(true);
+          setAccountLoading(false);
+        }
+        return;
+      }
 
       try {
         const data = await getUserProfile();
 
-        if (isMounted && data.user) {
-          setUser(data.user);
-          localStorage.setItem("skwela_user", JSON.stringify(data.user));
+        if (!data?.user?.id) {
+          throw new Error("Unable to identify your account.");
         }
+
+        if (!isMounted) return;
+
+        const accountId = String(data.user.id);
+
+        setUser(data.user);
+        setUserId(accountId);
+
+        localStorage.setItem("skwela_user", JSON.stringify(data.user));
+
+        const savedPreferences = readObject("setup", accountId);
+
+        setPreferences(savedPreferences);
+
+        const savedAttendance = localStorage.getItem(
+          getUserStorageKey(accountId, "attendance_streak_enabled")
+        );
+
+        setAttendanceEnabled(savedAttendance !== "false");
       } catch (error) {
-        if (isMounted && (error.status === 401 || error.status === 403)) {
+        if (!isMounted) return;
+
+        if (error.status === 401 || error.status === 403) {
           localStorage.removeItem("skwela_user");
           localStorage.removeItem("skwela_token");
           setUser(null);
+          setUserId(null);
+          setPreferences({});
+          navigate("/login", {
+            replace: true,
+            state: { authEntry: true },
+          });
+        } else {
+          feedback.error(
+            error.message || "Could not load your account details."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setAccountLoading(false);
         }
       }
     }
@@ -129,11 +183,29 @@ export default function Settings() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [feedback, navigate]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme.toLowerCase();
   }, [theme]);
+
+  function savePreferences(next) {
+    if (!userId) {
+      feedback.error("Please sign in to save your preferences.");
+      return;
+    }
+
+    try {
+      localStorage.setItem(
+        getUserStorageKey(userId, "setup"),
+        JSON.stringify(next)
+      );
+
+      setPreferences(next);
+    } catch (error) {
+      feedback.error(error.message || "Could not save your preferences.");
+    }
+  }
 
   function updatePreference(key, value) {
     const next = {
@@ -141,8 +213,7 @@ export default function Settings() {
       [key]: value,
     };
 
-    localStorage.setItem("skwela_setup", JSON.stringify(next));
-    setPreferences(next);
+    savePreferences(next);
   }
 
   function updateReminderMinutes(value) {
@@ -153,6 +224,7 @@ export default function Settings() {
       minutes < 1 ||
       minutes > 180
     ) {
+      feedback.warning("Reminder time must be between 1 and 180 minutes.");
       return;
     }
 
@@ -162,8 +234,7 @@ export default function Settings() {
       customMinutes: "",
     };
 
-    localStorage.setItem("skwela_setup", JSON.stringify(next));
-    setPreferences(next);
+    savePreferences(next);
   }
 
   function updateCustomReminder(value) {
@@ -172,8 +243,7 @@ export default function Settings() {
       customMinutes: value,
     };
 
-    localStorage.setItem("skwela_setup", JSON.stringify(next));
-    setPreferences(next);
+    savePreferences(next);
   }
 
   function validateCustomReminder() {
@@ -187,6 +257,7 @@ export default function Settings() {
       value > 180
     ) {
       updateCustomReminder("");
+      feedback.warning("Reminder time must be between 1 and 180 minutes.");
     }
   }
 
@@ -195,32 +266,58 @@ export default function Settings() {
   }
 
   function toggleAttendance(event) {
+    if (!userId) return;
+
     const enabled = event.target.checked;
 
-    localStorage.setItem(
-      "skwela_attendance_streak_enabled",
-      String(enabled)
-    );
+    try {
+      localStorage.setItem(
+        getUserStorageKey(userId, "attendance_streak_enabled"),
+        String(enabled)
+      );
 
-    setAttendanceEnabled(enabled);
+      setAttendanceEnabled(enabled);
+    } catch (error) {
+      feedback.error(error.message || "Could not update attendance tracking.");
+    }
   }
 
-  function signOut() {
-    localStorage.removeItem("skwela_user");
-    localStorage.removeItem("skwela_token");
-
-    navigate("/login", {
-      replace: true,
-      state: { authEntry: true },
+  async function signOut() {
+    const confirmed = await feedback.confirm({
+      title: "Sign out?",
+      message: "You can sign back in any time to access your account.",
+      confirmLabel: "Sign out",
     });
+
+    if (!confirmed) return;
+
+    try {
+      localStorage.removeItem("skwela_user");
+      localStorage.removeItem("skwela_token");
+
+      navigate("/login", {
+        replace: true,
+        state: { authEntry: true },
+      });
+    } catch (error) {
+      feedback.error(error.message || "Could not sign out. Please try again.");
+    }
+  }
+
+  if (accountLoading) {
+    return (
+      <main className="settings-page">
+        <div className="settings-content">
+          <p>Loading your account settings...</p>
+        </div>
+      </main>
+    );
   }
 
   return (
     <main className={`settings-page${theme === "Dark" ? " theme-dark" : ""}`}>
-
       <header className="settings-hero">
         <div className="settings-topline">
-
           <button
             className="settings-back"
             type="button"
@@ -238,16 +335,11 @@ export default function Settings() {
           </div>
 
           <img className="settings-logo" src={owlLogo} alt="Eskwela Ta owl" />
-
         </div>
       </header>
 
       <div className="settings-content">
-
-        {/* Account */}
-
         <section className="settings-account" aria-label="Account">
-
           <div className="settings-avatar" aria-hidden="true">
             {initials}
           </div>
@@ -278,17 +370,12 @@ export default function Settings() {
           >
             {user ? "Sign out" : "Sign in"}
           </button>
-
         </section>
 
-        {/* Features */}
-
         <section className="settings-section" aria-labelledby="settings-features-title">
-
           <h2 id="settings-features-title">Features</h2>
 
           <div className="settings-card">
-
             <button
               className="settings-row"
               type="button"
@@ -324,7 +411,6 @@ export default function Settings() {
             </button>
 
             <label className="settings-row settings-streak-row">
-
               <span className="settings-icon attendance">
                 <SettingsIcon type="attendance" />
               </span>
@@ -340,20 +426,14 @@ export default function Settings() {
                 onChange={toggleAttendance}
                 aria-label="Enable attendance streak"
               />
-
             </label>
-
           </div>
         </section>
 
-        {/* Appearance */}
-
         <section className="settings-section" aria-labelledby="settings-appearance-title">
-
           <h2 id="settings-appearance-title">Appearance</h2>
 
           <div className="settings-card">
-
             <button
               className="settings-row"
               type="button"
@@ -376,25 +456,17 @@ export default function Settings() {
 
               <span className="settings-chevron" aria-hidden="true">›</span>
             </button>
-
           </div>
         </section>
-
-        {/* Notifications */}
 
         <section
           className="settings-section"
           aria-labelledby="settings-notifications-title"
         >
-
           <h2 id="settings-notifications-title">Notifications</h2>
 
           <div className="settings-card">
-
-            {/* Master notification toggle */}
-
             <label className="settings-row">
-
               <span className="settings-icon notifications">
                 <SettingsIcon type="notifications" />
               </span>
@@ -416,16 +488,11 @@ export default function Settings() {
                 }
                 aria-label="Enable notifications"
               />
-
             </label>
 
             {notificationsEnabled && (
               <div className="settings-notification-options">
-
-                {/* Notify at class time */}
-
                 <label className="settings-row">
-
                   <span className="settings-row-copy">
                     <strong>Notify at Class Time</strong>
                     <small>Notify when your class starts</small>
@@ -435,19 +502,12 @@ export default function Settings() {
                     type="checkbox"
                     checked={classReminder}
                     onChange={(event) =>
-                      updatePreference(
-                        "classReminder",
-                        event.target.checked
-                      )
+                      updatePreference("classReminder", event.target.checked)
                     }
                   />
-
                 </label>
 
-                {/* Notify before class */}
-
                 <label className="settings-row">
-
                   <span className="settings-row-copy">
                     <strong>Notify Before Class</strong>
                     <small>Receive an advance class reminder</small>
@@ -463,18 +523,13 @@ export default function Settings() {
                       )
                     }
                   />
-
                 </label>
-
-                {/* Reminder timing */}
 
                 {beforeClassReminder && (
                   <div className="settings-reminder-timing">
-
                     <strong>Remind me before class</strong>
 
                     <div className="settings-reminder-times">
-
                       {[5, 10, 15, 20, 30].map((minutes) => (
                         <button
                           key={minutes}
@@ -489,11 +544,9 @@ export default function Settings() {
                           {minutes} min
                         </button>
                       ))}
-
                     </div>
 
                     <label className="settings-custom-reminder">
-
                       <span>Custom minutes (1–180)</span>
 
                       <input
@@ -507,22 +560,17 @@ export default function Settings() {
                         }
                         onBlur={validateCustomReminder}
                       />
-
                     </label>
 
                     <small>
                       Current reminder: {selectedReminderMinutes} minutes before class.
                     </small>
-
                   </div>
                 )}
-
               </div>
             )}
-
           </div>
         </section>
-
       </div>
     </main>
   );

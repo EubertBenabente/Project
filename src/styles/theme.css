@@ -232,6 +232,8 @@ html[data-theme="dark"] .schedule-dialog input:not([type="checkbox"]),
 html[data-theme="dark"] .schedule-dialog select,
 html[data-theme="dark"] .gwa-subjects-panel > header,
 html[data-theme="dark"] .gwa-subject-card > strong,
+html[data-theme="dark"] .gwa-workflow-option,
+html[data-theme="dark"] .gwa-workflow-header > button,
 html[data-theme="dark"] .gwa-calculator-header button,
 html[data-theme="dark"] .gwa-calculator-row input,
 html[data-theme="dark"] .gwa-file-upload,
@@ -241,6 +243,32 @@ html[data-theme="dark"] .study-quiz-options button {
   border-color: var(--border-color);
   background-color: var(--surface-muted);
   color: var(--text-primary);
+}
+
+html[data-theme="dark"] .gwa-workflow-option {
+  border-color: var(--border-color);
+  background: var(--surface-muted);
+}
+
+html[data-theme="dark"] .gwa-workflow-option:hover {
+  border-color: var(--accent-color);
+  background: var(--accent-soft);
+}
+
+html[data-theme="dark"] .gwa-workflow-icon,
+html[data-theme="dark"] .gwa-workflow-option--manual .gwa-workflow-icon {
+  background: #203b57;
+  color: #9dcaff;
+}
+
+html[data-theme="dark"] .gwa-workflow-copy strong,
+html[data-theme="dark"] .gwa-workflow-option--manual .gwa-workflow-copy strong {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .gwa-workflow-copy small,
+html[data-theme="dark"] .gwa-workflow-header p {
+  color: var(--text-secondary);
 }
 
 html[data-theme="dark"] .gwa-file-upload {

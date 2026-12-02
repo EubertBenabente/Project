@@ -154,6 +154,36 @@ export async function saveStudyReviewer(reviewer) {
   });
 }
 
+// STUDY: DOWNLOAD GENERATED REVIEWER PDF
+export async function downloadStudyReviewerPdf(id) {
+  const token = localStorage.getItem("skwela_token");
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/Study/reviewers/${id}/download`,
+    {
+      method: "GET",
+      headers: {
+        ...(token && {
+          Authorization: `Bearer ${token}`,
+        }),
+      },
+    }
+  );
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+
+    const error = new Error(
+      data?.message || "Failed to download reviewer PDF."
+    );
+
+    error.status = response.status;
+    throw error;
+  }
+
+  return await response.blob();
+}
+
 // STUDY: DELETE GENERATED REVIEWER
 export async function deleteStudyReviewer(id) {
   return await apiRequest(`/api/Study/reviewers/${id}`, {
@@ -184,4 +214,23 @@ export async function deleteGwaRecord(id) {
   return await apiRequest(`/api/Gwa/${id}`, {
     method: "DELETE",
   });
+}
+
+// GOOGLE CLASSROOM: DISCONNECT
+export async function disconnectGoogleClassroom() {
+  return await apiRequest("/api/GoogleClassroom/disconnect", {
+    method: "DELETE",
+  });
+}
+
+// GET CURRENT USER ID
+export async function getCurrentUserId() {
+  const data = await getUserProfile();
+  const userId = data?.user?.id;
+
+  if (userId == null) {
+    throw new Error("Unable to identify the logged-in user.");
+  }
+
+  return String(userId);
 }

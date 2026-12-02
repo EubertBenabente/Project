@@ -9,12 +9,15 @@ import {
   deleteStudyFile,
   getStudyReviewers,
   saveStudyReviewer,
+  downloadStudyReviewerPdf,
   deleteStudyReviewer,
 } from "../services/api.js";
 import { readStudyText } from "../utils/readStudyText.js";
 import "../styles/std.css";
+import { useFeedback } from "../components/feedback-context.js";
 
 export default function Study() {
+  const feedback = useFeedback();
   const fileInput = useRef(null);
   const quizFileInput = useRef(null);
 
@@ -31,6 +34,7 @@ export default function Study() {
   const [storageError, setStorageError] = useState("");
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [deletingFileId, setDeletingFileId] = useState(null);
+  const [downloadingReviewerId, setDownloadingReviewerId] = useState(null);
 
   const [activeFile, setActiveFile] = useState(null);
   const [generateProgress, setGenerateProgress] = useState(0);
@@ -38,7 +42,6 @@ export default function Study() {
   const [reviewerGenerating, setReviewerGenerating] = useState(false);
   const [reviewerError, setReviewerError] = useState("");
   const [activeReviewer, setActiveReviewer] = useState(null);
-  const [reviewerViewOpen, setReviewerViewOpen] = useState(false);
 
   const [questionFormat, setQuestionFormat] = useState("MCQ");
   const [questionCount, setQuestionCount] = useState("10");
@@ -83,16 +86,13 @@ export default function Study() {
 
           const sourceName = sourceFile?.fileName || "Unknown source";
 
-          const nameWithoutExtension = sourceName.replace(
-            /\.[^.]+$/,
-            ""
-          );
-
           return {
             id: reviewer.id,
             sourceFileId: reviewer.studyFileId,
             sourceName,
-            name: `${nameWithoutExtension} Reviewer.pdf`,
+            name:
+              reviewer.pdfFileName ||
+              `${reviewer.title || "Study Reviewer"}.pdf`,
             title: reviewer.title,
             sections: reviewer.sections,
             createdAt: reviewer.createdAt,
@@ -108,7 +108,12 @@ export default function Study() {
 
         setStorageError(
           error.message ||
-          "Study files could not be loaded. Please check your connection."
+            "Study files could not be loaded. Please check your connection."
+        );
+
+        feedback.error(
+          error.message ||
+            "Study files could not be loaded. Please check your connection."
         );
       } finally {
         if (isMounted) {
@@ -122,7 +127,7 @@ export default function Study() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [feedback]);
 
   // SIMULATED PREPARATION PROGRESS FOR SELECTED FILES
   useEffect(() => {
@@ -183,11 +188,17 @@ export default function Study() {
       setQuizError(
         "Choose a PDF, DOCX, or TXT file. Legacy DOC files are not supported."
       );
+
+      feedback.warning(
+        "Choose a PDF, DOCX, or TXT file. Legacy DOC files are not supported."
+      );
+
       return;
     }
 
     if (file.size > 25 * 1024 * 1024) {
       setQuizError("Choose a file smaller than 25 MB.");
+      feedback.warning("Choose a file smaller than 25 MB.");
       return;
     }
 
@@ -195,7 +206,7 @@ export default function Study() {
     setQuizUploadProgress(0);
   }
 
-  // GENERATE AI QUIZ USING GEMINI
+  // GENERATE AI QUIZ
   async function handleGenerateQuiz() {
     if (!quizSourceFile) {
       setQuizError("Upload a source file before generating the quiz.");
@@ -204,6 +215,7 @@ export default function Study() {
 
     setQuizGenerating(true);
     setQuizError("");
+    feedback.loading("Generating your practice quiz…");
 
     try {
       const sourceText = await readStudyText(quizSourceFile);
@@ -219,7 +231,7 @@ export default function Study() {
 
       if (!Array.isArray(questions) || questions.length === 0) {
         throw new Error(
-          "Gemini returned an invalid quiz. Please try again."
+          "The AI provider returned an invalid quiz. Please try again."
         );
       }
 
@@ -254,10 +266,18 @@ export default function Study() {
 
       setQuizAnswers({});
       setQuizSubmitted(false);
+
+      feedback.success("Your practice quiz is ready.");
     } catch (error) {
       console.error("Could not generate the AI practice quiz.", error);
 
       setQuizError(
+        error instanceof Error
+          ? error.message
+          : "Could not generate the AI practice quiz."
+      );
+
+      feedback.error(
         error instanceof Error
           ? error.message
           : "Could not generate the AI practice quiz."
@@ -269,6 +289,7 @@ export default function Study() {
 
   function submitQuizAnswers() {
     setQuizSubmitted(true);
+    feedback.success("Your quiz has been submitted.");
   }
 
   // RESET QUIZ CONFIGURATION
@@ -297,7 +318,7 @@ export default function Study() {
     });
 
     if (supportedFiles.length !== newFiles.length) {
-      window.alert(
+      feedback.warning(
         "Only PDF, DOCX, and TXT files up to 20 MB are supported."
       );
     }
@@ -335,6 +356,7 @@ export default function Study() {
 
     setUploadingFiles(true);
     setStorageError("");
+    feedback.loading("Uploading your study files…");
 
     const uploadedSuccessfully = [];
 
@@ -349,9 +371,7 @@ export default function Study() {
             error
           );
 
-          throw new Error(
-            `${item.file.name}: ${error.message}`
-          );
+          throw new Error(`${item.file.name}: ${error.message}`);
         }
       }
 
@@ -363,8 +383,11 @@ export default function Study() {
 
       setFiles([]);
       setReviewerOpen(false);
+
+      feedback.success("Your study files have been uploaded.");
     } catch (error) {
       setStorageError(`Upload failed. ${error.message}`);
+      feedback.error(`Upload failed. ${error.message}`);
 
       if (uploadedSuccessfully.length > 0) {
         try {
@@ -374,7 +397,10 @@ export default function Study() {
             Array.isArray(latestFiles) ? latestFiles : []
           );
         } catch (refreshError) {
-          console.error("Could not refresh uploaded files.", refreshError);
+          console.error(
+            "Could not refresh uploaded files.",
+            refreshError
+          );
         }
       }
     } finally {
@@ -402,6 +428,8 @@ export default function Study() {
     setReviewerGenerating(true);
     setReviewerError("");
     setGenerateProgress(10);
+
+    feedback.loading("Creating your study reviewer…");
 
     try {
       const blob = await downloadStudyFile(activeFile.id);
@@ -436,7 +464,7 @@ export default function Study() {
         reviewer.sections.length === 0
       ) {
         throw new Error(
-          "Gemini returned an invalid reviewer. Please try again."
+          "The AI provider returned an invalid reviewer. Please try again."
         );
       }
 
@@ -460,23 +488,20 @@ export default function Study() {
 
       setGenerateProgress(75);
 
-      // SAVE REVIEWER TO SKWELADB
+      // SAVE REVIEWER AND GENERATE PDF ON BACKEND
       const savedReviewer = await saveStudyReviewer({
         title: reviewer.title,
         studyFileId: activeFile.id,
         sections: validSections,
       });
 
-      const nameWithoutExtension = activeFile.fileName.replace(
-        /\.[^.]+$/,
-        ""
-      );
-
       const generatedReviewer = {
         id: savedReviewer.id,
         sourceFileId: savedReviewer.studyFileId,
         sourceName: activeFile.fileName,
-        name: `${nameWithoutExtension} Reviewer.pdf`,
+        name:
+          savedReviewer.pdfFileName ||
+          `${savedReviewer.title}.pdf`,
         title: savedReviewer.title,
         sections: savedReviewer.sections,
         createdAt: savedReviewer.createdAt,
@@ -490,10 +515,18 @@ export default function Study() {
       setActiveReviewer(generatedReviewer);
       setGenerateProgress(100);
       setStorageError("");
+
+      feedback.success("Your study reviewer PDF has been created.");
     } catch (error) {
       console.error("Could not generate or save reviewer.", error);
 
       setReviewerError(
+        error instanceof Error
+          ? error.message
+          : "Could not generate or save the reviewer."
+      );
+
+      feedback.error(
         error instanceof Error
           ? error.message
           : "Could not generate or save the reviewer."
@@ -503,32 +536,61 @@ export default function Study() {
     }
   }
 
-  // OPEN SAVED REVIEWER
-  function openGeneratedReviewer(reviewer) {
-    if (!Array.isArray(reviewer.sections)) {
-      window.alert(
-        "This saved reviewer has invalid content. Please generate it again."
+  // DOWNLOAD ACTUAL GENERATED PDF FROM BACKEND
+  async function downloadReviewer(file) {
+    if (downloadingReviewerId !== null) return;
+
+    setDownloadingReviewerId(file.id);
+
+    try {
+      const blob = await downloadStudyReviewerPdf(file.id);
+
+      const pdfBlob = new Blob([blob], {
+        type: "application/pdf",
+      });
+
+      const downloadUrl = window.URL.createObjectURL(pdfBlob);
+
+      const link = document.createElement("a");
+
+      link.href = downloadUrl;
+      link.download = file.name || "Study Reviewer.pdf";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(downloadUrl);
+
+      feedback.success("Your reviewer PDF has been downloaded.");
+    } catch (error) {
+      console.error("Could not download reviewer PDF.", error);
+
+      feedback.error(
+        error.message || "Could not download the reviewer PDF."
       );
-      return;
+    } finally {
+      setDownloadingReviewerId(null);
     }
-
-    setActiveReviewer(reviewer);
-    setReviewerViewOpen(true);
   }
 
-  // DOWNLOAD REVIEWER AS PDF
-  function downloadReviewer() {
-    if (!activeReviewer) return;
-
-    window.print();
-  }
-
-  // DELETE FILE FROM BACKEND
+  // DELETE UPLOADED FILE FROM BACKEND
   async function removeUploadedFile(fileToRemove) {
     if (deletingFileId !== null) return;
 
+    const confirmed = await feedback.confirm({
+      title: "Delete uploaded file?",
+      message: `"${fileToRemove.fileName}" will be permanently removed.`,
+      confirmLabel: "Delete file",
+      danger: true,
+    });
+
+    if (!confirmed) return;
+
     setDeletingFileId(fileToRemove.id);
     setStorageError("");
+
+    feedback.loading("Deleting the uploaded file…");
 
     try {
       await deleteStudyFile(fileToRemove.id);
@@ -543,10 +605,16 @@ export default function Study() {
         setActiveFile(null);
         setGenerateOpen(false);
       }
+
+      feedback.success("The uploaded file has been deleted.");
     } catch (error) {
       console.error("Could not delete study file.", error);
 
       setStorageError(
+        error.message || "Could not delete the study file."
+      );
+
+      feedback.error(
         error.message || "Could not delete the study file."
       );
     } finally {
@@ -554,10 +622,20 @@ export default function Study() {
     }
   }
 
-  // DELETE GENERATED REVIEWER FROM SKWELADB
+  // DELETE GENERATED REVIEWER AND ITS PHYSICAL PDF
   async function removeGeneratedFile(fileToRemove) {
+    const confirmed = await feedback.confirm({
+      title: "Delete generated reviewer?",
+      message: `"${fileToRemove.name}" will be permanently removed.`,
+      confirmLabel: "Delete reviewer",
+      danger: true,
+    });
+
+    if (!confirmed) return;
+
     try {
       setStorageError("");
+      feedback.loading("Deleting the reviewer…");
 
       await deleteStudyReviewer(fileToRemove.id);
 
@@ -569,14 +647,17 @@ export default function Study() {
 
       if (activeReviewer?.id === fileToRemove.id) {
         setActiveReviewer(null);
-        setReviewerViewOpen(false);
       }
 
-      setStorageError("");
+      feedback.success("The generated reviewer has been deleted.");
     } catch (error) {
       console.error("Could not delete generated reviewer.", error);
 
       setStorageError(
+        error.message || "Could not delete the generated reviewer."
+      );
+
+      feedback.error(
         error.message || "Could not delete the generated reviewer."
       );
     }
@@ -730,10 +811,10 @@ export default function Study() {
               </p>
             ) : (
               <ul className="study-library-list">
-                {generatedFiles.map((file, index) => (
+                {generatedFiles.map((file) => (
                   <li
                     className="study-library-row"
-                    key={file.id || `${file.name}-${index}`}
+                    key={file.id}
                   >
                     <span
                       className="study-library-file-icon generated"
@@ -759,9 +840,12 @@ export default function Study() {
                       <div className="study-library-menu-items">
                         <button
                           type="button"
-                          onClick={() => openGeneratedReviewer(file)}
+                          disabled={downloadingReviewerId === file.id}
+                          onClick={() => downloadReviewer(file)}
                         >
-                          View
+                          {downloadingReviewerId === file.id
+                            ? "Downloading..."
+                            : "Download"}
                         </button>
 
                         <button
@@ -1205,7 +1289,7 @@ export default function Study() {
 
                 {quizGenerating && (
                   <p className="study-quiz-progress" role="status">
-                    Reading your file and generating AI questions with Gemini...
+                    Reading your file and generating AI questions...
                   </p>
                 )}
 
@@ -1477,7 +1561,7 @@ export default function Study() {
 
             {reviewerGenerating && (
               <p className="study-generate-status" role="status">
-                Downloading your document and generating reviewer with Gemini.
+                Downloading your document and generating your reviewer.
                 This may take some time.
               </p>
             )}
@@ -1507,10 +1591,11 @@ export default function Study() {
                 className="study-generate-finish"
                 onClick={() => {
                   setGenerateOpen(false);
-                  setReviewerViewOpen(true);
+                  setActiveReviewer(null);
+                  setActiveFile(null);
                 }}
               >
-                View Reviewer
+                Done
               </button>
             ) : (
               <button
@@ -1525,92 +1610,6 @@ export default function Study() {
               </button>
             )}
           </section>
-        </div>
-      )}
-
-      {/* GENERATED REVIEWER VIEWER */}
-      {reviewerViewOpen && activeReviewer && (
-        <div
-          className="study-upload-overlay"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              setReviewerViewOpen(false);
-            }
-          }}
-        >
-          <section
-            className="study-reviewer-view-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="reviewer-view-title"
-          >
-            <header className="study-reviewer-view-header">
-              <div>
-                <h2 id="reviewer-view-title">
-                  {activeReviewer.title}
-                </h2>
-
-                <p>
-                  Source: {activeReviewer.sourceName}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                aria-label="Close reviewer"
-                onClick={() => setReviewerViewOpen(false)}
-              >
-                ×
-              </button>
-            </header>
-
-            <div className="study-reviewer-view-content">
-              {activeReviewer.sections.map((section, index) => (
-                <article
-                  className="study-reviewer-view-section"
-                  key={`${index}-${section.heading}`}
-                >
-                  <h3>{section.heading}</h3>
-                  <p>{section.content}</p>
-                </article>
-              ))}
-            </div>
-
-            <footer className="study-reviewer-view-footer">
-              <button
-                type="button"
-                onClick={() => setReviewerViewOpen(false)}
-              >
-                Close
-              </button>
-
-              <button
-                type="button"
-                className="study-generate-finish"
-                onClick={downloadReviewer}
-              >
-                Download as PDF
-              </button>
-            </footer>
-          </section>
-        </div>
-      )}
-
-      {/* PRINTABLE REVIEWER */}
-      {activeReviewer && (
-        <div className="study-reviewer-print">
-          <h1>{activeReviewer.title}</h1>
-
-          <p className="study-reviewer-print-source">
-            Source: {activeReviewer.sourceName}
-          </p>
-
-          {activeReviewer.sections.map((section, index) => (
-            <article key={`${index}-${section.heading}`}>
-              <h2>{section.heading}</h2>
-              <p>{section.content}</p>
-            </article>
-          ))}
         </div>
       )}
 

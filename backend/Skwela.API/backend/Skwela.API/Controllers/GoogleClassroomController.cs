@@ -53,16 +53,12 @@ namespace Skwela.API.Controllers
             );
         }
 
-        // Start Google OAuth connection
+        // CONNECT GOOGLE CLASSROOM
         [Authorize]
         [HttpGet("connect")]
         public IActionResult Connect()
         {
-            string? userId = User.FindFirstValue(
-                ClaimTypes.NameIdentifier
-            );
-
-            if (!int.TryParse(userId, out int id))
+            if (!TryGetUserId(out int userId))
                 return Unauthorized();
 
             string? clientId = _configuration["Google:ClientId"];
@@ -84,7 +80,7 @@ namespace Skwela.API.Controllers
 
             var stateData = new OAuthState
             {
-                UserId = id,
+                UserId = userId,
                 ExpiresAt = DateTimeOffset.UtcNow
                     .AddMinutes(10).ToUnixTimeSeconds()
             };
@@ -99,7 +95,7 @@ namespace Skwela.API.Controllers
                 $"&redirect_uri={Uri.EscapeDataString(redirectUri)}" +
                 "&response_type=code" +
                 "&access_type=offline" +
-                "&prompt=consent" +
+                "&prompt=select_account%20consent" +
                 $"&scope={Uri.EscapeDataString(string.Join(" ", scopes))}" +
                 $"&state={Uri.EscapeDataString(state)}";
 
@@ -109,7 +105,7 @@ namespace Skwela.API.Controllers
             });
         }
 
-        // Google OAuth callback
+        // GOOGLE OAUTH CALLBACK
         [AllowAnonymous]
         [HttpGet("callback")]
         public async Task<IActionResult> Callback(
@@ -134,8 +130,7 @@ namespace Skwela.API.Controllers
 
             try
             {
-                string protectedState =
-                    _stateProtector.Unprotect(state);
+                string protectedState = _stateProtector.Unprotect(state);
 
                 stateData = JsonSerializer.Deserialize<OAuthState>(
                     protectedState
@@ -171,6 +166,7 @@ namespace Skwela.API.Controllers
 
                 var client = _httpClientFactory.CreateClient();
 
+                // Exchange authorization code for tokens
                 var tokenResponse = await client.PostAsync(
                     "https://oauth2.googleapis.com/token",
                     new FormUrlEncodedContent(
@@ -203,7 +199,7 @@ namespace Skwela.API.Controllers
                     );
                 }
 
-                // Retrieve Google account email
+                // Get the selected Google account
                 client.DefaultRequestHeaders.Authorization =
                     new AuthenticationHeaderValue(
                         "Bearer",
@@ -232,20 +228,38 @@ namespace Skwela.API.Controllers
                     );
                 }
 
+                // Find only the connection belonging to this Skwela user
                 var connection = await _context
                     .GoogleClassroomConnections
                     .FirstOrDefaultAsync(g =>
                         g.UserId == stateData.UserId
                     );
 
-                string refreshToken =
-                    tokenData.RefreshToken ??
-                    (connection != null
-                        ? _tokenProtection.Unprotect(
-                            connection.ProtectedRefreshToken
-                        )
-                        : string.Empty);
+                string refreshToken = tokenData.RefreshToken ?? string.Empty;
 
+                // Reuse an existing refresh token only when the
+                // selected Google email matches the existing connection.
+                if (string.IsNullOrWhiteSpace(refreshToken) &&
+                    connection != null &&
+                    string.Equals(
+                        connection.GoogleEmail,
+                        profile.Email,
+                        StringComparison.OrdinalIgnoreCase
+                    ))
+                {
+                    try
+                    {
+                        refreshToken = _tokenProtection.Unprotect(
+                            connection.ProtectedRefreshToken
+                        );
+                    }
+                    catch
+                    {
+                        refreshToken = string.Empty;
+                    }
+                }
+
+                // Never reuse a refresh token from a different Google account.
                 if (string.IsNullOrWhiteSpace(refreshToken))
                 {
                     return Redirect(
@@ -279,7 +293,6 @@ namespace Skwela.API.Controllers
 
                 await _context.SaveChangesAsync();
 
-                // Clear cached assignments after reconnecting
                 _cache.Remove(
                     $"GoogleClassroom_Assignments_{stateData.UserId}"
                 );
@@ -296,7 +309,7 @@ namespace Skwela.API.Controllers
             }
         }
 
-        // Check Google Classroom connection status
+        // GET CONNECTION STATUS
         [Authorize]
         [HttpGet("status")]
         public async Task<IActionResult> GetStatus()
@@ -322,7 +335,43 @@ namespace Skwela.API.Controllers
             });
         }
 
-        // Retrieve active Google Classroom courses
+        // DISCONNECT GOOGLE CLASSROOM
+        [Authorize]
+        [HttpDelete("disconnect")]
+        public async Task<IActionResult> Disconnect()
+        {
+            if (!TryGetUserId(out int userId))
+                return Unauthorized();
+
+            var connection = await _context
+                .GoogleClassroomConnections
+                .FirstOrDefaultAsync(g => g.UserId == userId);
+
+            if (connection == null)
+            {
+                return Ok(new
+                {
+                    message = "Google Classroom is already disconnected."
+                });
+            }
+
+            // Remove only this Skwela user's connection.
+            _context.GoogleClassroomConnections.Remove(connection);
+
+            await _context.SaveChangesAsync();
+
+            // Clear only this user's cached assignments.
+            _cache.Remove(
+                $"GoogleClassroom_Assignments_{userId}"
+            );
+
+            return Ok(new
+            {
+                message = "Google Classroom disconnected successfully."
+            });
+        }
+
+        // GET ACTIVE GOOGLE CLASSROOM COURSES
         [Authorize]
         [HttpGet("courses")]
         public async Task<IActionResult> GetCourses()
@@ -374,7 +423,7 @@ namespace Skwela.API.Controllers
             }
         }
 
-        // Retrieve pending assignments only
+        // GET PENDING ASSIGNMENTS
         [Authorize]
         [HttpGet("assignments")]
         public async Task<IActionResult> GetAssignments()
@@ -385,7 +434,6 @@ namespace Skwela.API.Controllers
             string cacheKey =
                 $"GoogleClassroom_Assignments_{userId}";
 
-            // Return cached pending assignments
             if (_cache.TryGetValue(cacheKey, out object? cachedAssignments))
             {
                 return Ok(cachedAssignments);
@@ -405,10 +453,8 @@ namespace Skwela.API.Controllers
                 }
 
                 var assignments = new List<object>();
-
                 int pendingCount = 0;
 
-                // Get all active courses
                 var courses = new List<JsonElement>();
                 string? coursePageToken = null;
 
@@ -462,7 +508,6 @@ namespace Skwela.API.Controllers
 
                 } while (!string.IsNullOrEmpty(coursePageToken));
 
-                // Check assignments in every active course
                 foreach (var course in courses)
                 {
                     string courseId =
@@ -528,7 +573,6 @@ namespace Skwela.API.Controllers
                                 if (string.IsNullOrWhiteSpace(courseworkId))
                                     continue;
 
-                                // Get the current student's submission
                                 string submissionUrl =
                                     "https://classroom.googleapis.com/v1/courses/" +
                                     Uri.EscapeDataString(courseId) +
@@ -568,20 +612,17 @@ namespace Skwela.API.Controllers
                                 {
                                     string status =
                                         submission.TryGetProperty(
-                                            "state", out var state)
-                                                ? state.GetString() ?? "UNKNOWN"
+                                            "state", out var submissionState)
+                                                ? submissionState.GetString() ?? "UNKNOWN"
                                                 : "UNKNOWN";
 
-                                    // Include pending statuses only
                                     bool isPending =
                                         status == "NEW" ||
                                         status == "CREATED" ||
                                         status == "RECLAIMED_BY_STUDENT";
 
                                     if (!isPending)
-                                    {
                                         continue;
-                                    }
 
                                     string statusLabel = status switch
                                     {
@@ -597,14 +638,11 @@ namespace Skwela.API.Controllers
                                     {
                                         courseId,
                                         courseName,
-
                                         submissionStatus = status,
                                         statusLabel,
-
                                         isPending = true,
                                         isSubmitted = false,
                                         isReturned = false,
-
                                         assignment = item.Clone()
                                     });
                                 }
@@ -627,7 +665,6 @@ namespace Skwela.API.Controllers
                     assignments
                 };
 
-                // Cache pending assignments for 3 minutes
                 _cache.Set(
                     cacheKey,
                     result,

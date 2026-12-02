@@ -11,38 +11,39 @@ import Settings from "./pages/settings";
 import { testConnection, getUserProfile } from "./services/api";
 import "./styles/backend-status.css";
 
-function PrivateRoute({ children }) {
-  return hasStoredUser() || hasCompletedSetup()
-    ? children
-    : <Navigate to="/setup" replace />;
-}
-
-function GuestRoute({ children }) {
-  return hasStoredUser() ? <Navigate to="/homepage" replace /> : children;
-}
-
-function AuthEntryRoute({ children }) {
-  const location = useLocation();
-
-  return location.state?.authEntry === true
-    ? children
-    : <Navigate to="/setup" replace />;
-}
-
-function hasStoredUser() {
+function getStoredUser() {
   try {
-    return Boolean(JSON.parse(localStorage.getItem("skwela_user")));
+    return JSON.parse(localStorage.getItem("skwela_user") || "null");
   } catch {
     localStorage.removeItem("skwela_user");
-    return false;
+    return null;
   }
 }
 
+function getUserStorageKey(userId, key) {
+  return `skwela_${userId}_${key}`;
+}
+
+function hasStoredUser() {
+  const user = getStoredUser();
+  return Boolean(user?.id);
+}
+
 function hasCompletedSetup() {
+  const user = getStoredUser();
+
+  if (!user?.id) {
+    return false;
+  }
+
   try {
-    return JSON.parse(
-      localStorage.getItem("skwela_setup") || "{}"
-    ).setupComplete === true;
+    const setup = JSON.parse(
+      localStorage.getItem(
+        getUserStorageKey(user.id, "setup")
+      ) || "{}"
+    );
+
+    return setup.setupComplete === true;
   } catch {
     return false;
   }
@@ -54,12 +55,31 @@ function getStartupPath() {
     : "/setup";
 }
 
+function PrivateRoute({ children }) {
+  return hasStoredUser() || hasCompletedSetup()
+    ? children
+    : <Navigate to="/setup" replace />;
+}
+
+function GuestRoute({ children }) {
+  return hasStoredUser()
+    ? <Navigate to="/homepage" replace />
+    : children;
+}
+
+function AuthEntryRoute({ children }) {
+  const location = useLocation();
+
+  return location.state?.authEntry === true
+    ? children
+    : <Navigate to="/setup" replace />;
+}
+
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [backendStatus, setBackendStatus] = useState("checking");
 
-  // Initial loading screen
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setIsLoading(false);
@@ -68,7 +88,6 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Check backend connection
   useEffect(() => {
     let isMounted = true;
 
@@ -89,7 +108,6 @@ export default function App() {
     };
   }, []);
 
-  // Verify saved JWT token
   useEffect(() => {
     let isMounted = true;
 
@@ -97,6 +115,7 @@ export default function App() {
       const token = localStorage.getItem("skwela_token");
 
       if (!token) {
+        localStorage.removeItem("skwela_user");
         setIsAuthChecking(false);
         return;
       }
@@ -104,7 +123,7 @@ export default function App() {
       try {
         const data = await getUserProfile();
 
-        if (isMounted && data.user) {
+        if (isMounted && data?.user?.id) {
           localStorage.setItem(
             "skwela_user",
             JSON.stringify(data.user)
@@ -132,24 +151,28 @@ export default function App() {
     };
   }, []);
 
-  // Apply saved theme
   useEffect(() => {
+    const user = getStoredUser();
     let theme = "light";
 
-    try {
-      const setup = JSON.parse(
-        localStorage.getItem("skwela_setup") || "{}"
-      );
+    if (user?.id) {
+      try {
+        const setup = JSON.parse(
+          localStorage.getItem(
+            getUserStorageKey(user.id, "setup")
+          ) || "{}"
+        );
 
-      if (setup?.theme === "Dark") {
-        theme = "dark";
+        if (setup?.theme === "Dark") {
+          theme = "dark";
+        }
+      } catch {
+        // Use the default light theme if settings are invalid.
       }
-    } catch {
-      localStorage.removeItem("skwela_setup");
     }
 
     document.documentElement.dataset.theme = theme;
-  }, []);
+  }, [isAuthChecking]);
 
   if (isLoading || isAuthChecking) {
     return <LoadingPage />;

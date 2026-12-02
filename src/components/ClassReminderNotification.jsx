@@ -3,7 +3,18 @@ import { useEffect, useRef, useState } from "react";
 import startImage from "../assets/start-transparent.png";
 import "../styles/ClassReminderNotification.css";
 
-const SESSION_KEY = "skwela_class_reminder_shown";
+function getCurrentUserId() {
+  try {
+    const user = JSON.parse(localStorage.getItem("skwela_user") || "null");
+    return user?.id ? String(user.id) : null;
+  } catch {
+    return null;
+  }
+}
+
+function getUserStorageKey(userId, key) {
+  return `skwela_${userId}_${key}`;
+}
 
 function formatScheduleTime(time) {
   if (!time) return "";
@@ -55,10 +66,12 @@ function getReminderMessage(classItem, now, reminderType) {
   return `You have ${className} at ${classTime} ${day}. Your class is starting soon. Don't forget to get ready!`;
 }
 
-function readPreferences() {
+function readPreferences(userId) {
+  if (!userId) return {};
+
   try {
     const preferences = JSON.parse(
-      localStorage.getItem("skwela_setup") || "{}"
+      localStorage.getItem(getUserStorageKey(userId, "setup")) || "{}"
     );
 
     return preferences && typeof preferences === "object"
@@ -89,12 +102,12 @@ function getReminderMinutes(preferences) {
   return Math.floor(selectedMinutes);
 }
 
-function getReminderKey(classItem, reminderType) {
+function getReminderKey(userId, classItem, reminderType) {
   const classId =
     classItem.id ||
     `${classItem.name || "class"}-${classItem.start || ""}`;
 
-  return `${SESSION_KEY}:${classId}:${new Date(
+  return `skwela_${userId}_class_reminder_shown:${classId}:${new Date(
     classItem.startsAt
   ).toISOString()}:${reminderType}`;
 }
@@ -130,15 +143,28 @@ export default function ClassReminderNotification({
   classItem,
   displayName,
   scheduleTime,
+  userId: providedUserId,
 }) {
   const [notification, setNotification] = useState(null);
 
-  const notifiedReminders = useRef(new Set());
+  const [userId, setUserId] = useState(
+    providedUserId ? String(providedUserId) : getCurrentUserId()
+  );
 
+  const notifiedReminders = useRef(new Set());
   const mountedAt = useRef(new Date());
 
   useEffect(() => {
-    if (!classItem?.startsAt) return undefined;
+    if (providedUserId) {
+      setUserId(String(providedUserId));
+      return;
+    }
+
+    setUserId(getCurrentUserId());
+  }, [providedUserId]);
+
+  useEffect(() => {
+    if (!userId || !classItem?.startsAt) return undefined;
 
     const classDate = new Date(classItem.startsAt);
 
@@ -153,7 +179,7 @@ export default function ClassReminderNotification({
     }
 
     function checkReminders() {
-      const preferences = readPreferences();
+      const preferences = readPreferences(userId);
       const now = new Date();
 
       if (preferences.notifications === false) {
@@ -161,7 +187,6 @@ export default function ClassReminderNotification({
       }
 
       const reminderMinutes = getReminderMinutes(preferences);
-
       const reminders = [];
 
       if (preferences.beforeClassReminder !== false) {
@@ -182,6 +207,7 @@ export default function ClassReminderNotification({
 
       reminders.forEach((reminder) => {
         const reminderKey = getReminderKey(
+          userId,
           classItem,
           reminder.type
         );
@@ -244,8 +270,6 @@ export default function ClassReminderNotification({
       });
     }
 
-    // Check every second so changes to Settings are picked up
-    // without requiring the Homepage to reload.
     checkReminders();
 
     const interval = window.setInterval(checkReminders, 1000);
@@ -253,7 +277,7 @@ export default function ClassReminderNotification({
     return () => {
       window.clearInterval(interval);
     };
-  }, [classItem, displayName, scheduleTime]);
+  }, [classItem, displayName, scheduleTime, userId]);
 
   useEffect(() => {
     if (!notification) return undefined;
@@ -281,7 +305,6 @@ export default function ClassReminderNotification({
       />
 
       <div className="class-reminder-panel">
-
         <header className="class-reminder-header">
           <strong>
             Hi, {displayName || "Student"}! 👋
@@ -309,7 +332,6 @@ export default function ClassReminderNotification({
         >
           ×
         </button>
-
       </div>
     </aside>
   );

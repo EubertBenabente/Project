@@ -1,7 +1,7 @@
-
 import { useState, useRef, useEffect, useCallback } from 'react'
 import owlImage from '../assets/owl1-transparent.png'
 import { apiRequest } from '../services/api'
+import { useFeedback } from '../components/feedback-context.js'
 import '../styles/TasksEvents.css'
 
 /* ============================================================
@@ -78,16 +78,46 @@ function nextDueInGroup(items) {
   return pending[0]?.due || null
 }
 
-function load(key, def) {
+/*
+  Every account gets its own localStorage namespace.
+
+  Example:
+  skwela_user_12_te_items
+  skwela_user_12_te_repeats
+  skwela_user_12_te_checklist
+
+  Old shared keys such as te_items are intentionally not used.
+*/
+
+function getUserStorageKey(userId, key) {
+  if (userId === null || userId === undefined || userId === '') {
+    throw new Error('User account has not been identified.')
+  }
+
+  return `skwela_user_${String(userId)}_${key}`
+}
+
+function loadUserData(userId, key, defaultValue) {
   try {
-    return JSON.parse(localStorage.getItem(key)) ?? def
-  } catch {
-    return def
+    const storageKey = getUserStorageKey(userId, key)
+    const storedValue = localStorage.getItem(storageKey)
+
+    if (storedValue === null) {
+      return defaultValue
+    }
+
+    const parsed = JSON.parse(storedValue)
+
+    return parsed ?? defaultValue
+  } catch (error) {
+    console.error(`Unable to load ${key}:`, error)
+    return defaultValue
   }
 }
 
-function save(key, val) {
-  localStorage.setItem(key, JSON.stringify(val))
+function saveUserData(userId, key, value) {
+  const storageKey = getUserStorageKey(userId, key)
+  localStorage.setItem(storageKey, JSON.stringify(value))
 }
 
 /* ============================================================
@@ -175,9 +205,11 @@ function Calendar({ selected, onChange, minDate }) {
     <div className="te-calendar">
       <div className="te-cal-header">
         <button type="button" className="te-cal-nav" onClick={prev}>‹</button>
+
         <span className="te-cal-month">
           {MONTHS_LONG[view.m]} {view.y}
         </span>
+
         <button type="button" className="te-cal-nav" onClick={next}>›</button>
       </div>
 
@@ -308,10 +340,12 @@ function ChooseTypeSheet({ onClose, onChoose }) {
           onClick={() => onChoose('task')}
         >
           <div className="te-choose-option-icon blue">📋</div>
+
           <div className="te-choose-option-text">
             <strong>Task</strong>
             <span>A single to-do with a due date, like an assignment or quiz</span>
           </div>
+
           <span className="te-choose-option-arrow">›</span>
         </button>
 
@@ -320,10 +354,12 @@ function ChooseTypeSheet({ onClose, onChoose }) {
           onClick={() => onChoose('event')}
         >
           <div className="te-choose-option-icon orange">📅</div>
+
           <div className="te-choose-option-text">
             <strong>Event</strong>
             <span>Spans several days, like "Exam days" or a school activity</span>
           </div>
+
           <span className="te-choose-option-arrow">›</span>
         </button>
 
@@ -419,12 +455,15 @@ function TaskFormModal({ onClose, onAdd, editItem }) {
             onClick={() => setShowCal(c => !c)}
           >
             <span className="te-row-btn-icon">📅</span>
+
             <div className="te-row-btn-body">
               <div className="te-row-btn-label">
                 {formatDate(due) || 'Pick a date'}
               </div>
+
               <div className="te-row-btn-sub">Tap to change</div>
             </div>
+
             <span className="te-row-btn-arrow">
               {showCal ? '∧' : '›'}
             </span>
@@ -457,12 +496,12 @@ function TaskFormModal({ onClose, onAdd, editItem }) {
 
           <div className="te-row-btn" style={{ cursor:'default' }}>
             <span className="te-row-btn-icon">🔔</span>
+
             <div className="te-row-btn-body">
               <div className="te-row-btn-label">Remind me</div>
-              <div className="te-row-btn-sub">
-                {formatTime(remindTime)}
-              </div>
+              <div className="te-row-btn-sub">{formatTime(remindTime)}</div>
             </div>
+
             <input
               type="time"
               value={remindTime}
@@ -474,12 +513,15 @@ function TaskFormModal({ onClose, onAdd, editItem }) {
 
           <div className="te-toggle-row">
             <span className="te-toggle-icon">🌿</span>
+
             <div className="te-toggle-body">
               <div className="te-toggle-label">Remind me before due</div>
+
               <div className="te-toggle-sub">
-                {remindBefore ? 'On — 1 day before due date' : 'Off'}
+                {remindBefore ? 'On - 1 day before due date' : 'Off'}
               </div>
             </div>
+
             <label className="te-toggle">
               <input
                 type="checkbox"
@@ -493,6 +535,7 @@ function TaskFormModal({ onClose, onAdd, editItem }) {
           <div className="te-category-row">
             <div className="te-category-cb" />
             <span className="te-category-label">Category:</span>
+
             <select
               className="te-category-select"
               value={category}
@@ -500,6 +543,7 @@ function TaskFormModal({ onClose, onAdd, editItem }) {
             >
               {CATEGORIES.map(c => <option key={c}>{c}</option>)}
             </select>
+
             <span style={{ color:'#c0d4e8', fontSize:14 }}>›</span>
           </div>
 
@@ -590,8 +634,9 @@ function EventFormModal({ onClose, onAdd, editItem }) {
           <div className="te-duration-row">
             <div>
               <div className="te-duration-label">How many days?</div>
+
               <div className="te-duration-sub">
-                {formatDate(start)} → {formatDate(addDays(start, duration - 1))}
+                {formatDate(start)} - {formatDate(addDays(start, duration - 1))}
               </div>
             </div>
 
@@ -601,7 +646,7 @@ function EventFormModal({ onClose, onAdd, editItem }) {
                 className="te-duration-btn"
                 onClick={() => setDur(d => Math.max(1, d-1))}
               >
-                −
+                -
               </button>
 
               <span className="te-duration-num">{duration}</span>
@@ -994,6 +1039,7 @@ function ItemDetailModal({ item, onClose, onEdit, onDelete, onToggle }) {
         <div className="te-detail-rows">
           <div className="te-detail-row">
             <span>📅</span>
+
             <div>
               <strong>Due date</strong>
               <span>{item.due ? formatDate(item.due) : 'No due date'}</span>
@@ -1003,8 +1049,10 @@ function ItemDetailModal({ item, onClose, onEdit, onDelete, onToggle }) {
           {item.type === 'event' && item.startDate && (
             <div className="te-detail-row">
               <span>📆</span>
+
               <div>
                 <strong>Event span</strong>
+
                 <span>
                   {formatDate(item.startDate)} → {formatDate(item.due)}
                   &nbsp;({item.duration} day{item.duration !== 1 ? 's' : ''})
@@ -1016,8 +1064,10 @@ function ItemDetailModal({ item, onClose, onEdit, onDelete, onToggle }) {
           {item.remindTime && (
             <div className="te-detail-row">
               <span>🔔</span>
+
               <div>
                 <strong>Reminder</strong>
+
                 <span>
                   {formatTime(item.remindTime)}
                   {item.remindBefore ? ' · also 1 day before' : ''}
@@ -1028,8 +1078,10 @@ function ItemDetailModal({ item, onClose, onEdit, onDelete, onToggle }) {
 
           <div className="te-detail-row">
             <span>📊</span>
+
             <div>
               <strong>Status</strong>
+
               <span>
                 {item.done
                   ? item.completedAt
@@ -1042,8 +1094,10 @@ function ItemDetailModal({ item, onClose, onEdit, onDelete, onToggle }) {
 
           <div className="te-detail-row">
             <span>🕐</span>
+
             <div>
               <strong>Created</strong>
+
               <span>
                 {item.createdAt
                   ? new Date(item.createdAt).toLocaleDateString('en-PH', {
@@ -1103,84 +1157,6 @@ function ItemDetailModal({ item, onClose, onEdit, onDelete, onToggle }) {
           </button>
         </div>
       </div>
-    </div>
-  )
-}
-
-/* ============================================================
-   CONFIRM MODAL
-   ============================================================ */
-
-function ConfirmModal({
-  title,
-  message,
-  confirmLabel,
-  confirmColor,
-  onConfirm,
-  onClose
-}) {
-  return (
-    <div
-      className="te-overlay"
-      onClick={e => e.target === e.currentTarget && onClose()}
-    >
-      <div className="te-modal" style={{ maxWidth:380 }}>
-        <h3 style={{
-          fontSize:17,
-          fontWeight:700,
-          color:'#1d3547',
-          margin:'0 0 10px'
-        }}>
-          {title}
-        </h3>
-
-        <p style={{
-          fontSize:13,
-          color:'#6b7f90',
-          margin:'0 0 20px'
-        }}>
-          {message}
-        </p>
-
-        <div className="te-form-actions">
-          <button
-            type="button"
-            className="te-btn-cancel"
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-
-          <button
-            type="button"
-            className="te-btn-submit"
-            style={{ background: confirmColor || '#d9534f' }}
-            onClick={() => {
-              onConfirm()
-              onClose()
-            }}
-          >
-            {confirmLabel || 'Confirm'}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* ============================================================
-   NOTIFICATION TOAST
-   ============================================================ */
-
-function Toast({ msg, onDone }) {
-  useEffect(() => {
-    const t = setTimeout(onDone, 3000)
-    return () => clearTimeout(t)
-  }, [onDone])
-
-  return (
-    <div className="te-toast">
-      <span>✅</span> {msg}
     </div>
   )
 }
@@ -1258,167 +1234,190 @@ function GoogleClassroomAssignmentCard({ entry }) {
    ============================================================ */
 
 export default function TasksEvents() {
+  const feedback = useFeedback()
+
+  const showToast = useCallback((msg, type = 'success') => {
+    if (type === 'error') feedback.error(msg)
+    else if (type === 'warning') feedback.warning(msg)
+    else if (type === 'info') feedback.info(msg)
+    else feedback.success(msg)
+  }, [feedback])
+
   const [tab, setTab] = useState('pending')
 
- /* ------------------------------------------------------------
-   GOOGLE CLASSROOM STATES
-   ------------------------------------------------------------ */
+  /* ------------------------------------------------------------
+     ACCOUNT IDENTITY AND LOADING
+     ------------------------------------------------------------ */
 
-const [classroomConnectOpen, setClassroomConnectOpen] = useState(false)
+  const [userId, setUserId] = useState(null)
+  const [accountLoading, setAccountLoading] = useState(true)
+  const [accountError, setAccountError] = useState('')
 
-const [classroomConnected, setClassroomConnected] = useState(false)
-const [classroomEmail, setClassroomEmail] = useState('')
-const [classroomAssignments, setClassroomAssignments] = useState([])
-const [classroomLoading, setClassroomLoading] = useState(false)
-const [classroomError, setClassroomError] = useState('')
+  const [items, setItems] = useState([])
+  const [repeats, setRepeats] = useState([])
+  const [clItems, setClItems] = useState([])
+  const [skipClassroomWarning, setSkipClassroomWarning] = useState(false)
 
-const [skipClassroomWarning, setSkipClassroomWarning] = useState(
-  () => localStorage.getItem('te_skip_classroom_warning') === 'true'
-)
+  /*
+    Fetch the authenticated user before loading any account data.
+    This prevents one account's data from appearing while another
+    account is being loaded.
+  */
 
-/* ------------------------------------------------------------
-   GOOGLE CLASSROOM API FUNCTIONS
-   ------------------------------------------------------------ */
+  useEffect(() => {
+    let active = true
 
-const loadClassroomData = useCallback(async () => {
-  setClassroomLoading(true)
-  setClassroomError('')
+    async function initializeAccount() {
+      setAccountLoading(true)
+      setAccountError('')
 
-  try {
-    const status = await apiRequest('/api/GoogleClassroom/status')
+      try {
+        const profile = await apiRequest('/api/User/profile')
 
-    setClassroomConnected(Boolean(status.connected))
-    setClassroomEmail(status.connection?.googleEmail || '')
+        const currentUserId = profile?.user?.id
 
-    if (!status.connected) {
-      setClassroomAssignments([])
+        if (
+          currentUserId === null ||
+          currentUserId === undefined ||
+          currentUserId === ''
+        ) {
+          throw new Error('Unable to identify the logged-in account.')
+        }
+
+        const accountId = String(currentUserId)
+
+        const savedItems = loadUserData(accountId, 'te_items', [])
+        const savedRepeats = loadUserData(accountId, 'te_repeats', [])
+        const savedChecklist = loadUserData(accountId, 'te_checklist', [])
+        const savedWarningPreference = loadUserData(
+          accountId,
+          'te_skip_classroom_warning',
+          false
+        )
+
+        if (!active) return
+
+        setItems(Array.isArray(savedItems) ? savedItems : [])
+        setRepeats(Array.isArray(savedRepeats) ? savedRepeats : [])
+        setClItems(Array.isArray(savedChecklist) ? savedChecklist : [])
+        setSkipClassroomWarning(Boolean(savedWarningPreference))
+
+        setUserId(accountId)
+      } catch (error) {
+        console.error('Account initialization failed:', error)
+
+        if (active) {
+          setAccountError(
+            error.message || 'Unable to load your account data.'
+          )
+        }
+      } finally {
+        if (active) {
+          setAccountLoading(false)
+        }
+      }
+    }
+
+    initializeAccount()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  /* ------------------------------------------------------------
+     GOOGLE CLASSROOM STATES
+     ------------------------------------------------------------ */
+
+  const [classroomConnectOpen, setClassroomConnectOpen] = useState(false)
+  const [classroomConnected, setClassroomConnected] = useState(false)
+  const [classroomEmail, setClassroomEmail] = useState('')
+  const [classroomAssignments, setClassroomAssignments] = useState([])
+  const [classroomLoading, setClassroomLoading] = useState(false)
+  const [classroomError, setClassroomError] = useState('')
+
+  /* ------------------------------------------------------------
+     ACCOUNT-SPECIFIC STORAGE
+     ------------------------------------------------------------ */
+
+  function persistCollection(key, next) {
+    if (!userId) {
+      feedback.error('Your account is still loading. Please try again.')
       return false
     }
 
-    const data = await apiRequest('/api/GoogleClassroom/assignments')
-
-    setClassroomAssignments(
-      Array.isArray(data.assignments)
-        ? data.assignments
-        : []
-    )
-
-    return true
-  } catch (error) {
-    setClassroomError(
-      error.message || 'Unable to load Google Classroom.'
-    )
-
-    return false
-  } finally {
-    setClassroomLoading(false)
-  }
-}, [])
-
-/* ------------------------------------------------------------
-   AUTOMATIC GOOGLE CLASSROOM REFRESH
-   ------------------------------------------------------------ */
-
-useEffect(() => {
-  const refreshInterval = setInterval(() => {
-    if (document.visibilityState === 'visible') {
-      loadClassroomData()
+    try {
+      saveUserData(userId, key, next)
+      return true
+    } catch (error) {
+      console.error(`Unable to save ${key}:`, error)
+      feedback.error(error.message || 'Could not save your changes.')
+      return false
     }
-  }, 180000)
-
-  return () => {
-    clearInterval(refreshInterval)
   }
-}, [loadClassroomData])
 
-/* ------------------------------------------------------------
-   GOOGLE CLASSROOM CONNECTION
-   ------------------------------------------------------------ */
+  function saveClassroomWarningPreference(value) {
+    if (!userId) return false
 
-async function startGoogleClassroomConnection() {
-  try {
+    try {
+      saveUserData(userId, 'te_skip_classroom_warning', value)
+      setSkipClassroomWarning(value)
+      return true
+    } catch (error) {
+      console.error('Unable to save Classroom preference:', error)
+      feedback.error('Unable to save your preference.')
+      return false
+    }
+  }
+
+  /* ------------------------------------------------------------
+     GOOGLE CLASSROOM API FUNCTIONS
+     ------------------------------------------------------------ */
+
+  const loadClassroomData = useCallback(async () => {
+    if (!userId) return false
+
     setClassroomLoading(true)
     setClassroomError('')
 
-    const data = await apiRequest('/api/GoogleClassroom/connect')
+    try {
+      const status = await apiRequest('/api/GoogleClassroom/status')
 
-    if (!data.authorizationUrl) {
-      throw new Error('Google authorization URL was not returned.')
-    }
+      setClassroomConnected(Boolean(status.connected))
+      setClassroomEmail(status.connection?.googleEmail || '')
 
-    if (skipClassroomWarning) {
-      localStorage.setItem('te_skip_classroom_warning', 'true')
-    }
+      if (!status.connected) {
+        setClassroomAssignments([])
+        return false
+      }
 
-    window.location.href = data.authorizationUrl
-  } catch (error) {
-    setClassroomError(
-      error.message || 'Unable to connect Google Classroom.'
-    )
+      const data = await apiRequest('/api/GoogleClassroom/assignments')
 
-    setClassroomLoading(false)
-    showToast('Google Classroom connection failed.')
-  }
-}
-
-function connectClassroom() {
-  if (classroomConnected) {
-    loadClassroomData()
-    return
-  }
-
-  if (
-    localStorage.getItem('te_skip_classroom_warning') === 'true'
-  ) {
-    startGoogleClassroomConnection()
-    return
-  }
-
-  setClassroomConnectOpen(true)
-}
-
-/* ------------------------------------------------------------
-   CHECK GOOGLE CLASSROOM AFTER PAGE LOAD OR OAUTH REDIRECT
-   ------------------------------------------------------------ */
-
-useEffect(() => {
-  const params = new URLSearchParams(window.location.search)
-  const result = params.get('googleClassroom')
-
-  if (result) {
-    params.delete('googleClassroom')
-
-    const remainingQuery = params.toString()
-
-    const newUrl =
-      window.location.pathname +
-      (remainingQuery ? `?${remainingQuery}` : '') +
-      window.location.hash
-
-    window.history.replaceState(
-      {},
-      document.title,
-      newUrl
-    )
-
-    if (result === 'connected') {
-      showToast('Google Classroom connected successfully!')
-    } else if (result === 'denied') {
-      setClassroomError(
-        'Google Classroom connection was cancelled.'
+      setClassroomAssignments(
+        Array.isArray(data.assignments)
+          ? data.assignments
+          : []
       )
-    } else if (result === 'error') {
+
+      return true
+    } catch (error) {
       setClassroomError(
-        'Google Classroom connection failed. Please try again.'
+        error.message || 'Unable to load Google Classroom.'
       )
+
+      return false
+    } finally {
+      setClassroomLoading(false)
     }
-  }
+  }, [userId])
 
-  loadClassroomData()
-}, [loadClassroomData])
+  /* ------------------------------------------------------------
+     AUTOMATIC GOOGLE CLASSROOM REFRESH
+     ------------------------------------------------------------ */
 
-  // Automatically refresh Google Classroom every 3 minutes
   useEffect(() => {
+    if (!userId) return
+
     const refreshInterval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         loadClassroomData()
@@ -1428,85 +1427,213 @@ useEffect(() => {
     return () => {
       clearInterval(refreshInterval)
     }
-  }, [loadClassroomData])
+  }, [userId, loadClassroomData])
 
+  /* ------------------------------------------------------------
+     GOOGLE CLASSROOM CONNECTION
+     ------------------------------------------------------------ */
+
+  async function startGoogleClassroomConnection() {
+    if (!userId) {
+      showToast('Your account is still loading.', 'warning')
+      return
+    }
+
+    try {
+      setClassroomLoading(true)
+      setClassroomError('')
+      feedback.loading('Starting Google Classroom connection...')
+
+      const data = await apiRequest('/api/GoogleClassroom/connect')
+
+      if (!data.authorizationUrl) {
+        throw new Error('Google authorization URL was not returned.')
+      }
+
+      if (skipClassroomWarning) {
+        saveUserData(userId, 'te_skip_classroom_warning', true)
+      }
+
+      window.location.href = data.authorizationUrl
+    } catch (error) {
+      setClassroomError(
+        error.message || 'Unable to connect Google Classroom.'
+      )
+
+      setClassroomLoading(false)
+
+      showToast(
+        error.message || 'Google Classroom connection failed.',
+        'error'
+      )
+    }
+  }
+
+  function connectClassroom() {
+    if (!userId) return
+
+    if (classroomConnected) {
+      loadClassroomData()
+      return
+    }
+
+    if (skipClassroomWarning) {
+      startGoogleClassroomConnection()
+      return
+    }
+
+    setClassroomConnectOpen(true)
+  }
+
+  /* ------------------------------------------------------------
+     CHECK GOOGLE CLASSROOM AFTER PAGE LOAD OR OAUTH REDIRECT
+     ------------------------------------------------------------ */
+
+  useEffect(() => {
+    if (!userId) return
+
+    const params = new URLSearchParams(window.location.search)
+    const result = params.get('googleClassroom')
+
+    if (result) {
+      params.delete('googleClassroom')
+
+      const remainingQuery = params.toString()
+
+      const newUrl =
+        window.location.pathname +
+        (remainingQuery ? `?${remainingQuery}` : '') +
+        window.location.hash
+
+      window.history.replaceState(
+        {},
+        document.title,
+        newUrl
+      )
+
+      if (result === 'connected') {
+        showToast('Google Classroom connected successfully!')
+      } else if (result === 'denied') {
+        setClassroomError(
+          'Google Classroom connection was cancelled.'
+        )
+
+        showToast(
+          'Google Classroom connection was cancelled.',
+          'warning'
+        )
+      } else if (result === 'error') {
+        setClassroomError(
+          'Google Classroom connection failed. Please try again.'
+        )
+
+        showToast(
+          'Google Classroom connection failed. Please try again.',
+          'error'
+        )
+      }
+    }
+
+    loadClassroomData()
+  }, [userId, loadClassroomData, showToast])
 
   /* ------------------------------------------------------------
      MANUAL TASK ITEMS
      ------------------------------------------------------------ */
 
-  const [items, setItems] = useState(() => load('te_items', []))
-
-  function saveItems(next) {
-    setItems(next)
-    save('te_items', next)
-  }
-
   function addItem(item) {
-    setItems(prev => {
-      const idx = prev.findIndex(i => i.id === item.id)
+    if (!userId) return
 
-      const next = idx >= 0
-        ? prev.map(i => i.id === item.id ? item : i)
-        : [...prev, item]
+    const idx = items.findIndex(entry => entry.id === item.id)
 
-      save('te_items', next)
-      return next
-    })
+    const next = idx >= 0
+      ? items.map(entry => entry.id === item.id ? item : entry)
+      : [...items, item]
 
+    if (!persistCollection('te_items', next)) return
+
+    setItems(next)
     setModal(null)
+    setEdit(null)
+
     showToast('Task saved!')
   }
 
   function toggleItem(id) {
-    setItems(prev => {
-      const next = prev.map(i =>
-        i.id === id
-          ? {
-              ...i,
-              done: !i.done,
-              completedAt: !i.done
-                ? new Date().toISOString()
-                : undefined
-            }
-          : i
-      )
+    if (!userId) return
 
-      save('te_items', next)
-      return next
-    })
+    const next = items.map(item =>
+      item.id === id
+        ? {
+            ...item,
+            done: !item.done,
+            completedAt: !item.done
+              ? new Date().toISOString()
+              : undefined
+          }
+        : item
+    )
+
+    if (persistCollection('te_items', next)) {
+      setItems(next)
+    }
   }
 
-  function deleteItem(id) {
-    setItems(prev => {
-      const n = prev.filter(i => i.id !== id)
-      save('te_items', n)
-      return n
+  async function deleteItem(id) {
+    if (!userId) return
+
+    const item = items.find(entry => entry.id === id)
+    if (!item) return
+
+    const confirmed = await feedback.confirm({
+      title: 'Delete this item?',
+      message: `"${item.name}" will be permanently removed.`,
+      confirmLabel: 'Delete',
+      danger: true,
     })
+
+    if (!confirmed) return
+
+    const next = items.filter(entry => entry.id !== id)
+
+    if (!persistCollection('te_items', next)) return
+
+    setItems(next)
+    feedback.success('The item has been deleted.')
   }
 
   function restoreItem(id) {
-    setItems(prev => {
-      const n = prev.map(i =>
-        i.id === id
-          ? { ...i, done:false, completedAt:undefined }
-          : i
-      )
+    if (!userId) return
 
-      save('te_items', n)
-      return n
-    })
+    const next = items.map(item =>
+      item.id === id
+        ? { ...item, done: false, completedAt: undefined }
+        : item
+    )
 
+    if (!persistCollection('te_items', next)) return
+
+    setItems(next)
     showToast('Task restored to Pending.')
   }
 
-  function clearHistory() {
-    setItems(prev => {
-      const n = prev.filter(i => !i.done)
-      save('te_items', n)
-      return n
+  async function clearHistory() {
+    if (!userId) return
+
+    const confirmed = await feedback.confirm({
+      title: 'Clear completed history?',
+      message: 'All completed tasks will be permanently removed.',
+      confirmLabel: 'Clear history',
+      danger: true,
     })
 
+    if (!confirmed) return
+
+    const next = items.filter(item => !item.done)
+
+    if (!persistCollection('te_items', next)) return
+
+    setItems(next)
     showToast('History cleared.')
   }
 
@@ -1514,95 +1641,138 @@ useEffect(() => {
      REPEATING REMINDERS
      ------------------------------------------------------------ */
 
-  const [repeats, setRepeats] = useState(
-    () => load('te_repeats', [])
-  )
-
-  function saveRepeats(next) {
-    setRepeats(next)
-    save('te_repeats', next)
-  }
-
   function addRepeat(r) {
-    setRepeats(prev => {
-      const idx = prev.findIndex(x => x.id === r.id)
+    if (!userId) return
 
-      const next = idx >= 0
-        ? prev.map(x => x.id === r.id ? r : x)
-        : [...prev, r]
+    const idx = repeats.findIndex(item => item.id === r.id)
 
-      save('te_repeats', next)
-      return next
-    })
+    const next = idx >= 0
+      ? repeats.map(item => item.id === r.id ? r : item)
+      : [...repeats, r]
 
+    if (!persistCollection('te_repeats', next)) return
+
+    setRepeats(next)
     setModal(null)
+    setEdit(null)
+
     showToast('Reminder saved!')
   }
 
-  function deleteRepeat(id) {
-    setRepeats(prev => {
-      const n = prev.filter(r => r.id !== id)
-      save('te_repeats', n)
-      return n
+  async function deleteRepeat(id) {
+    if (!userId) return
+
+    const reminder = repeats.find(item => item.id === id)
+    if (!reminder) return
+
+    const confirmed = await feedback.confirm({
+      title: 'Delete reminder?',
+      message: `"${reminder.name}" will be permanently removed.`,
+      confirmLabel: 'Delete reminder',
+      danger: true,
     })
+
+    if (!confirmed) return
+
+    const next = repeats.filter(item => item.id !== id)
+
+    if (!persistCollection('te_repeats', next)) return
+
+    setRepeats(next)
+    feedback.success('The reminder has been deleted.')
   }
 
   /* ------------------------------------------------------------
      CHECKLIST
      ------------------------------------------------------------ */
 
-  const [clItems, setClItems] = useState(
-    () => load('te_checklist', [])
-  )
-
-  function saveClItems(next) {
-    setClItems(next)
-    save('te_checklist', next)
-  }
-
   function addClItem(item) {
-    setClItems(prev => {
-      const n = [...prev, item]
-      save('te_checklist', n)
-      return n
-    })
+    if (!userId) return
 
+    const next = [...clItems, item]
+
+    if (!persistCollection('te_checklist', next)) return
+
+    setClItems(next)
     setModal(null)
+
     showToast('Item added!')
   }
 
   function toggleCl(id) {
-    setClItems(prev => {
-      const n = prev.map(i =>
-        i.id === id ? { ...i, done:!i.done } : i
-      )
+    if (!userId) return
 
-      save('te_checklist', n)
-      return n
-    })
+    const next = clItems.map(item =>
+      item.id === id
+        ? { ...item, done: !item.done }
+        : item
+    )
+
+    if (persistCollection('te_checklist', next)) {
+      setClItems(next)
+    }
   }
 
-  function deleteCl(id) {
-    setClItems(prev => {
-      const n = prev.filter(i => i.id !== id)
-      save('te_checklist', n)
-      return n
+  async function deleteCl(id) {
+    if (!userId) return
+
+    const item = clItems.find(entry => entry.id === id)
+    if (!item) return
+
+    const confirmed = await feedback.confirm({
+      title: 'Remove checklist item?',
+      message: `"${item.name}" will be removed from your checklist.`,
+      confirmLabel: 'Remove item',
+      danger: true,
     })
+
+    if (!confirmed) return
+
+    const next = clItems.filter(item => item.id !== id)
+
+    if (!persistCollection('te_checklist', next)) return
+
+    setClItems(next)
+    feedback.success('The checklist item has been removed.')
   }
 
-  function clearChecklist() {
+  async function clearChecklist() {
+    if (!userId) return
+
+    const confirmed = await feedback.confirm({
+      title: 'Clear your checklist?',
+      message: 'All checklist items will be permanently removed.',
+      confirmLabel: 'Clear checklist',
+      danger: true,
+    })
+
+    if (!confirmed) return
+
+    if (!persistCollection('te_checklist', [])) return
+
     setClItems([])
-    save('te_checklist', [])
     showToast('Checklist cleared.')
   }
 
-  function clearDoneChecklist() {
-    setClItems(prev => {
-      const n = prev.filter(i => !i.done)
-      save('te_checklist', n)
-      return n
+  async function clearDoneChecklist() {
+    if (!userId) return
+
+    const doneCount = clItems.filter(item => item.done).length
+
+    const confirmed = await feedback.confirm({
+      title: 'Remove completed items?',
+      message: `${doneCount} completed checklist item${doneCount === 1 ? '' : 's'} will be removed.`,
+      confirmLabel: 'Remove completed',
+      danger: true,
     })
 
+    if (!confirmed) return
+
+    const next = clItems.filter(item => !item.done)
+
+    if (!persistCollection('te_checklist', next)) return
+
+    setClItems(next)
     showToast('Completed items removed.')
   }
 
@@ -1624,6 +1794,8 @@ useEffect(() => {
   }
 
   function fabClick() {
+    if (!userId) return
+
     if (tab === 'pending') {
       setEdit(null)
       setModal('choose')
@@ -1639,24 +1811,8 @@ useEffect(() => {
     }
 
     if (tab === 'history') {
-      setModal({
-        type:'confirm',
-        title:'Clear all history',
-        message:'This will permanently remove all completed tasks.',
-        confirmLabel:'Clear History',
-        onConfirm: clearHistory,
-      })
+      clearHistory()
     }
-  }
-
-  /* ------------------------------------------------------------
-     TOAST
-     ------------------------------------------------------------ */
-
-  const [toast, setToast] = useState(null)
-
-  function showToast(msg) {
-    setToast(msg)
   }
 
   /* ------------------------------------------------------------
@@ -1717,16 +1873,16 @@ useEffect(() => {
   const cur = TAB_DATA[tab]
 
   /* ------------------------------------------------------------
-     REMINDER CHECK ON MOUNT
+     REMINDER CHECK
      ------------------------------------------------------------ */
 
   useEffect(() => {
+    if (!userId) return
+
     let setup = {}
 
     try {
-      setup = JSON.parse(
-        localStorage.getItem('skwela_setup') || '{}'
-      )
+      setup = loadUserData(userId, 'setup', {})
     } catch {
       setup = {}
     }
@@ -1753,7 +1909,8 @@ useEffect(() => {
     if (alerts.length) {
       setTimeout(() => {
         showToast(
-          `⚠ ${alerts[0]}${alerts.length > 1 ? ` (+${alerts.length-1} more)` : ''}`
+          `${alerts[0]}${alerts.length > 1 ? ` (+${alerts.length-1} more)` : ''}`,
+          'warning'
         )
       }, 800)
     }
@@ -1763,19 +1920,55 @@ useEffect(() => {
     const todayDow = now.getDay()
 
     repeats.forEach(r => {
-      if (r.days.includes(todayDow)) {
+      if (r.days?.includes(todayDow)) {
         const [rh, rm] = r.time.split(':').map(Number)
         const diff = (rh*60+rm) - (h*60+m)
 
         if (diff >= 0 && diff <= 2) {
           setTimeout(
-            () => showToast(`🔔 Reminder: ${r.name}`),
+            () => showToast(`Reminder: ${r.name}`, 'info'),
             diff * 60000
           )
         }
       }
     })
-  }, []) // eslint-disable-line
+  }, [userId])
+
+  /* ============================================================
+     ACCOUNT LOADING AND ERROR STATES
+     ============================================================ */
+
+  if (accountLoading) {
+    return (
+      <div className="te-page">
+        <div className="te-empty">
+          <div className="te-empty-icon">⏳</div>
+          <h3>Loading your tasks...</h3>
+          <p>Preparing your account data.</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (accountError || !userId) {
+    return (
+      <div className="te-page">
+        <div className="te-empty">
+          <div className="te-empty-icon">⚠️</div>
+          <h3>Unable to load your account</h3>
+          <p>{accountError || 'Your account could not be identified.'}</p>
+
+          <button
+            type="button"
+            className="te-btn-submit"
+            onClick={() => window.location.reload()}
+          >
+            Try Again
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   /* ============================================================
      RENDER
@@ -1785,6 +1978,7 @@ useEffect(() => {
     <div className="te-page">
 
       {/* HERO */}
+
       <div className="te-hero">
         <div className="te-hero-top">
           <div className="te-hero-title">
@@ -1793,7 +1987,6 @@ useEffect(() => {
           </div>
 
           <div className="te-hero-actions">
-
             <button
               className="te-hero-btn"
               type="button"
@@ -1801,12 +1994,15 @@ useEffect(() => {
               aria-label="Sync data"
               disabled={classroomLoading}
               onClick={async () => {
+                feedback.loading('Syncing Google Classroom assignments…')
+
                 const connected = await loadClassroomData()
 
                 showToast(
                   connected
                     ? 'Google Classroom assignments synced!'
-                    : 'Unable to sync Google Classroom.'
+                    : 'Unable to sync Google Classroom.',
+                  connected ? 'success' : 'error'
                 )
               }}
             >
@@ -1860,7 +2056,7 @@ useEffect(() => {
               type="button"
               title="Settings"
               aria-label="Settings"
-              onClick={() => showToast('Settings coming soon.')}
+              onClick={() => showToast('Settings are not available yet.', 'info')}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path
@@ -1874,6 +2070,7 @@ useEffect(() => {
       </div>
 
       {/* CONTROLS */}
+
       <div className="te-controls">
         <div className="te-tabs">
           {['pending','repeats','history','checklist'].map(t => (
@@ -1922,7 +2119,6 @@ useEffect(() => {
             </p>
 
             <p className="te-stat-num">{cur.count}</p>
-
             <p className="te-stat-sub">Keep it up! 🔥</p>
 
             <div className="te-stat-pill">
@@ -2082,13 +2278,7 @@ useEffect(() => {
                               toggleItem(item.id)
                               showToast(`"${item.name}" marked done!`)
                             }}
-                            onCancel={() => setModal({
-                              type:'confirm',
-                              title:'Remove task?',
-                              message:`"${item.name}" will be deleted.`,
-                              confirmLabel:'Delete',
-                              onConfirm: () => deleteItem(item.id),
-                            })}
+                            onCancel={() => deleteItem(item.id)}
                           >
                             <div
                               className="te-item-card"
@@ -2191,15 +2381,13 @@ useEffect(() => {
                   key={r.id}
                   className="te-item-card"
                   style={{ cursor:'pointer' }}
-                  onClick={() => {
-                    setEdit(r)
-                    setModal('repeat')
-                  }}
+                  onClick={() => openEditRepeat(r)}
                 >
                   <span style={{ fontSize:22, flexShrink:0 }}>↻</span>
 
                   <div className="te-item-body">
                     <p className="te-item-name">{r.name}</p>
+
                     <p className="te-item-meta">
                       {on} · {formatTime(r.time)}
                     </p>
@@ -2209,14 +2397,7 @@ useEffect(() => {
                     className="te-item-delete"
                     onClick={e => {
                       e.stopPropagation()
-
-                      setModal({
-                        type:'confirm',
-                        title:'Delete reminder?',
-                        message:`"${r.name}" will be permanently removed.`,
-                        confirmLabel:'Delete',
-                        onConfirm: () => deleteRepeat(r.id),
-                      })
+                      deleteRepeat(r.id)
                     }}
                   >
                     ×
@@ -2252,13 +2433,7 @@ useEffect(() => {
               }}>
                 <button
                   className="te-text-btn"
-                  onClick={() => setModal({
-                    type:'confirm',
-                    title:'Clear all history',
-                    message:'All completed tasks will be permanently removed.',
-                    confirmLabel:'Clear History',
-                    onConfirm: clearHistory,
-                  })}
+                  onClick={clearHistory}
                 >
                   🗑 Clear all
                 </button>
@@ -2291,7 +2466,7 @@ useEffect(() => {
                                     minute:'2-digit'
                                   }
                                 )
-                              : '—'}
+                              : 'Unknown'}
                           </p>
                         </div>
 
@@ -2361,13 +2536,7 @@ useEffect(() => {
 
                 <button
                   className="te-text-btn te-text-btn-red"
-                  onClick={() => setModal({
-                    type:'confirm',
-                    title:'Clear checklist?',
-                    message:'All items will be removed.',
-                    confirmLabel:'Clear All',
-                    onConfirm: clearChecklist,
-                  })}
+                  onClick={clearChecklist}
                 >
                   🗑 Clear all
                 </button>
@@ -2410,15 +2579,6 @@ useEffect(() => {
       >
         {tab === 'history' ? '🗑' : '+'}
       </button>
-
-      {/* TOAST */}
-
-      {toast && (
-        <Toast
-          msg={toast}
-          onDone={() => setToast(null)}
-        />
-      )}
 
       {/* ========================================================
           GOOGLE CLASSROOM CONNECTION MODAL
@@ -2494,7 +2654,7 @@ useEffect(() => {
                 type="checkbox"
                 checked={skipClassroomWarning}
                 onChange={event => {
-                  setSkipClassroomWarning(event.target.checked)
+                  saveClassroomWarningPreference(event.target.checked)
                 }}
               />
 
@@ -2579,13 +2739,9 @@ useEffect(() => {
         <ItemDetailModal
           item={modal.item}
           onClose={() => setModal(null)}
-          onEdit={item => {
-            setEdit(item)
-            setModal(item.type === 'event' ? 'event' : 'task')
-          }}
+          onEdit={item => openEdit(item)}
           onDelete={id => {
             deleteItem(id)
-            showToast('Task deleted.')
           }}
           onToggle={id => {
             toggleItem(id)
@@ -2594,16 +2750,6 @@ useEffect(() => {
         />
       )}
 
-      {modal?.type === 'confirm' && (
-        <ConfirmModal
-          title={modal.title}
-          message={modal.message}
-          confirmLabel={modal.confirmLabel}
-          confirmColor={modal.confirmColor}
-          onConfirm={modal.onConfirm}
-          onClose={() => setModal(null)}
-        />
-      )}
     </div>
   )
 }

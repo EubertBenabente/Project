@@ -252,6 +252,12 @@ namespace Skwela.API.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("PdfFileName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PdfStoragePath")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("SectionsJson")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");

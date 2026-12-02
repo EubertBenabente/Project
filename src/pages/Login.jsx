@@ -3,28 +3,29 @@ import { Link, useNavigate } from 'react-router-dom'
 import '../styles/auth.css'
 import { loginAccount } from '../services/auth'
 import PasswordToggleIcon from '../components/PasswordToggleIcon'
+import { useFeedback } from '../components/feedback-context.js'
 
 export default function Login() {
   const navigate = useNavigate()
+  const feedback = useFeedback()
   const [form, setForm] = useState({ email: '', password: '' })
-  const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
   function handleChange(e) {
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }))
-    setError('')
   }
 
   async function handleSubmit(e) {
     e.preventDefault()
     setLoading(true)
-    setError('')
+    feedback.loading('Signing you in securely…')
     try {
       await loginAccount(form.email, form.password)
+      feedback.success('You are signed in.')
       navigate('/homepage', { replace: true })
     } catch (err) {
-      setError(err.message || 'Unable to sign in.')
+      feedback.error(err.message || 'Unable to sign in.')
     } finally {
       setLoading(false)
     }
@@ -51,8 +52,6 @@ export default function Login() {
         <p className="subtitle">Sign in to continue learning</p>
 
         <form onSubmit={handleSubmit} className="form" noValidate>
-          {error && <div className="error" role="alert">{error}</div>}
-
           <div className="field">
             <label htmlFor="login-email" className="label">Email address</label>
             <input

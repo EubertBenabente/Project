@@ -1,17 +1,26 @@
 
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace Skwela.API.Services
 {
+    public class GeminiRateLimitException : Exception
+    {
+        public GeminiRateLimitException(string message)
+            : base(message)
+        {
+        }
+    }
+
     public class GeminiStudyService
     {
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IConfiguration _configuration;
 
-        private const string Model = "gemini-3.8-flash";
-        private const int MaxAttempts = 3;
+        private const string Model = "openrouter/free";
+        private const int MaxAttempts = 2;
 
         public GeminiStudyService(
             IHttpClientFactory httpClientFactory,
@@ -81,7 +90,7 @@ namespace Skwela.API.Services
                 {{sourceText}}
                 """;
 
-            return await SendToGeminiAsync(
+            return await SendToOpenRouterAsync(
                 prompt,
                 0.3,
                 cancellationToken);
@@ -137,52 +146,59 @@ namespace Skwela.API.Services
                 {{sourceText}}
                 """;
 
-            return await SendToGeminiAsync(
+            return await SendToOpenRouterAsync(
                 prompt,
                 0.3,
                 cancellationToken);
         }
 
-        // SEND REQUEST TO GEMINI WITH RETRIES
-        private async Task<string> SendToGeminiAsync(
+        // SEND REQUEST TO OPENROUTER
+        private async Task<string> SendToOpenRouterAsync(
             string prompt,
             double temperature,
             CancellationToken cancellationToken)
         {
-            string? apiKey = _configuration["Gemini:ApiKey"];
+            string? apiKey =
+                Environment.GetEnvironmentVariable(
+                    "OPENROUTER_API_KEY");
 
             if (string.IsNullOrWhiteSpace(apiKey))
                 throw new InvalidOperationException(
-                    "Gemini API key is not configured.");
+                    "OpenRouter API key is not configured. Check your backend .env file.");
 
+            // UPDATED OPENROUTER REQUEST BODY
             var requestBody = new
             {
-                contents = new[]
+                model = Model,
+                messages = new[]
                 {
                     new
                     {
-                        parts = new[]
-                        {
-                            new
-                            {
-                                text = prompt
-                            }
-                        }
+                        role = "system",
+                        content =
+                            "You are Skwela's AI study assistant. " +
+                            "Create accurate educational content using only the supplied source material. " +
+                            "Return the completed JSON immediately. " +
+                            "Do not include analysis, reasoning, planning, or Markdown. " +
+                            "Follow the requested JSON structure exactly."
+                    },
+                    new
+                    {
+                        role = "user",
+                        content = prompt
                     }
                 },
-                generationConfig = new
+                temperature = 0.3,
+                max_completion_tokens = 12000,
+                reasoning_effort = "none",
+                response_format = new
                 {
-                    temperature,
-                    responseMimeType = "application/json"
+                    type = "json_object"
                 }
             };
 
-            var client = _httpClientFactory.CreateClient();
-
-            client.Timeout = TimeSpan.FromSeconds(180);
-
-            string requestUrl =
-                $"https://generativelanguage.googleapis.com/v1beta/models/{Model}:generateContent";
+            var client =
+                _httpClientFactory.CreateClient("OpenRouterStudy");
 
             for (int attempt = 1; attempt <= MaxAttempts; attempt++)
             {
@@ -192,100 +208,155 @@ namespace Skwela.API.Services
                 {
                     using var request = new HttpRequestMessage(
                         HttpMethod.Post,
-                        requestUrl
-                    );
+                        "chat/completions");
 
-                    request.Headers.Add("x-goog-api-key", apiKey);
-                    request.Content = JsonContent.Create(requestBody);
+                    request.Headers.Authorization =
+                        new AuthenticationHeaderValue(
+                            "Bearer",
+                            apiKey);
+
+                    request.Headers.Add(
+                        "X-Title",
+                        "Skwela");
+
+                    request.Content =
+                        JsonContent.Create(requestBody);
 
                     using var response = await client.SendAsync(
                         request,
-                        cancellationToken
-                    );
+                        HttpCompletionOption.ResponseHeadersRead,
+                        cancellationToken);
 
                     string responseContent =
                         await response.Content.ReadAsStringAsync(
-                            cancellationToken
-                        );
+                            cancellationToken);
 
                     if (response.IsSuccessStatusCode)
                     {
-                        return ExtractGeminiResponse(responseContent);
+                        return ExtractOpenRouterResponse(
+                            responseContent);
                     }
 
+                    // HANDLE RATE LIMIT
+                    if (response.StatusCode ==
+                        HttpStatusCode.TooManyRequests)
+                    {
+                        string errorMessage =
+                            GetOpenRouterErrorMessage(
+                                responseContent);
+
+                        Console.WriteLine(
+                            $"OpenRouter rate limit: {errorMessage}");
+
+                        throw new GeminiRateLimitException(
+                            "OpenRouter request limit reached. Please wait before trying again.");
+                    }
+
+                    // HANDLE TEMPORARY SERVER ERRORS
                     bool temporaryError =
-                        response.StatusCode == HttpStatusCode.TooManyRequests ||
-                        response.StatusCode == HttpStatusCode.InternalServerError ||
-                        response.StatusCode == HttpStatusCode.BadGateway ||
-                        response.StatusCode == HttpStatusCode.ServiceUnavailable ||
-                        response.StatusCode == HttpStatusCode.GatewayTimeout;
+                        response.StatusCode ==
+                            HttpStatusCode.InternalServerError ||
+                        response.StatusCode ==
+                            HttpStatusCode.BadGateway ||
+                        response.StatusCode ==
+                            HttpStatusCode.ServiceUnavailable ||
+                        response.StatusCode ==
+                            HttpStatusCode.GatewayTimeout;
 
                     if (temporaryError && attempt < MaxAttempts)
                     {
-                        TimeSpan delay = GetRetryDelay(
-                            response,
-                            attempt
-                        );
+                        TimeSpan delay =
+                            GetRetryDelay(response, attempt);
 
                         Console.WriteLine(
-                            $"Gemini temporarily unavailable. Attempt {attempt}/{MaxAttempts}. Retrying in {delay.TotalSeconds} seconds."
-                        );
+                            $"OpenRouter server error. Attempt {attempt}/{MaxAttempts}. Retrying in {delay.TotalSeconds} seconds.");
 
                         await Task.Delay(
                             delay,
-                            cancellationToken
-                        );
+                            cancellationToken);
 
                         continue;
                     }
 
-                    if (response.StatusCode == HttpStatusCode.ServiceUnavailable ||
-                        response.StatusCode == HttpStatusCode.GatewayTimeout)
-                    {
-                        throw new InvalidOperationException(
-                            "Gemini is currently experiencing high demand. Please try generating your quiz again later."
-                        );
-                    }
-
-                    if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                    {
-                        throw new InvalidOperationException(
-                            "Gemini request limit reached. Please wait before generating another quiz."
-                        );
-                    }
-
-                    throw new InvalidOperationException(
-                        $"Gemini API error ({(int)response.StatusCode}): {responseContent}"
-                    );
-                }
-                catch (HttpRequestException ex)
-                    when (attempt < MaxAttempts)
-                {
-                    TimeSpan delay = TimeSpan.FromSeconds(
-                        Math.Pow(2, attempt)
-                    );
+                    string apiError =
+                        GetOpenRouterErrorMessage(
+                            responseContent);
 
                     Console.WriteLine(
-                        $"Gemini connection error. Attempt {attempt}/{MaxAttempts}. Retrying in {delay.TotalSeconds} seconds. Error: {ex.Message}"
-                    );
+                        $"OpenRouter API error: {(int)response.StatusCode} {apiError}");
+
+                    throw new InvalidOperationException(
+                        $"OpenRouter API error ({(int)response.StatusCode}): {apiError}");
+                }
+                catch (GeminiRateLimitException)
+                {
+                    throw;
+                }
+                catch (HttpRequestException ex)
+                {
+                    if (attempt >= MaxAttempts)
+                    {
+                        Console.WriteLine(
+                            $"OpenRouter connection failed: {ex.Message}");
+
+                        throw new InvalidOperationException(
+                            "Could not connect to OpenRouter. Please try again later.",
+                            ex);
+                    }
+
+                    TimeSpan delay =
+                        TimeSpan.FromSeconds(
+                            Math.Pow(2, attempt));
+
+                    Console.WriteLine(
+                        $"OpenRouter connection error. Attempt {attempt}/{MaxAttempts}. Retrying in {delay.TotalSeconds} seconds.");
 
                     await Task.Delay(
                         delay,
-                        cancellationToken
-                    );
+                        cancellationToken);
                 }
                 catch (TaskCanceledException)
                     when (!cancellationToken.IsCancellationRequested)
                 {
                     throw new TimeoutException(
-                        "Gemini took too long to respond. Please try again."
-                    );
+                        "OpenRouter took too long to respond. Please try again.");
                 }
             }
 
             throw new InvalidOperationException(
-                "Gemini could not generate a response after multiple attempts. Please try again later."
-            );
+                "OpenRouter could not generate a response after multiple attempts.");
+        }
+
+        // EXTRACT OPENROUTER ERROR MESSAGE
+        private static string GetOpenRouterErrorMessage(
+            string responseContent)
+        {
+            try
+            {
+                using var document =
+                    JsonDocument.Parse(responseContent);
+
+                if (document.RootElement.TryGetProperty(
+                    "error",
+                    out var error))
+                {
+                    if (error.TryGetProperty(
+                        "message",
+                        out var message))
+                    {
+                        return message.GetString() ??
+                            "Unknown OpenRouter API error.";
+                    }
+
+                    return error.GetRawText();
+                }
+            }
+            catch (JsonException)
+            {
+                // Ignore invalid error JSON.
+            }
+
+            return responseContent;
         }
 
         // CALCULATE RETRY DELAY
@@ -305,7 +376,8 @@ namespace Skwela.API.Services
 
             if (retryAfter?.Date is DateTimeOffset retryDate)
             {
-                TimeSpan remaining = retryDate - DateTimeOffset.UtcNow;
+                TimeSpan remaining =
+                    retryDate - DateTimeOffset.UtcNow;
 
                 if (remaining > TimeSpan.Zero)
                 {
@@ -316,63 +388,167 @@ namespace Skwela.API.Services
             }
 
             return TimeSpan.FromSeconds(
-                Math.Pow(2, attempt)
-            );
+                Math.Pow(2, attempt));
         }
 
-        // EXTRACT GEMINI RESPONSE
-        private static string ExtractGeminiResponse(
+        // EXTRACT OPENROUTER RESPONSE
+        private static string ExtractOpenRouterResponse(
             string responseContent)
         {
-            using var responseJson =
-                JsonDocument.Parse(responseContent);
+            try
+            {
+                using var responseJson =
+                    JsonDocument.Parse(responseContent);
 
-            var root = responseJson.RootElement;
+                var root = responseJson.RootElement;
 
-            if (!root.TryGetProperty(
-                "candidates",
-                out var candidates) ||
-                candidates.ValueKind != JsonValueKind.Array ||
-                candidates.GetArrayLength() == 0)
+                // CHECK OPENROUTER ERROR
+                if (root.TryGetProperty(
+                    "error",
+                    out var error))
+                {
+                    string errorMessage =
+                        error.TryGetProperty(
+                            "message",
+                            out var message)
+                            ? message.GetString() ??
+                                "Unknown API error."
+                            : error.GetRawText();
+
+                    throw new InvalidOperationException(
+                        $"OpenRouter error: {errorMessage}");
+                }
+
+                // CHECK CHOICES
+                if (!root.TryGetProperty(
+                    "choices",
+                    out var choices) ||
+                    choices.ValueKind != JsonValueKind.Array ||
+                    choices.GetArrayLength() == 0)
+                {
+                    throw new InvalidOperationException(
+                        "OpenRouter returned no choices. Response: " +
+                        responseContent[..Math.Min(
+                            responseContent.Length, 2000)]);
+                }
+
+                var choice = choices[0];
+
+                // GET FINISH REASON
+                string finishReason = "unknown";
+
+                if (choice.TryGetProperty(
+                    "finish_reason",
+                    out var finishReasonElement))
+                {
+                    finishReason =
+                        finishReasonElement.ToString();
+                }
+
+                // CHECK MESSAGE
+                if (!choice.TryGetProperty(
+                    "message",
+                    out var responseMessage))
+                {
+                    throw new InvalidOperationException(
+                        $"OpenRouter returned no message. " +
+                        $"Finish reason: {finishReason}. Response: " +
+                        responseContent[..Math.Min(
+                            responseContent.Length, 2000)]);
+                }
+
+                // CHECK REFUSAL
+                if (responseMessage.TryGetProperty(
+                    "refusal",
+                    out var refusal) &&
+                    refusal.ValueKind == JsonValueKind.String)
+                {
+                    throw new InvalidOperationException(
+                        "OpenRouter refused the request: " +
+                        refusal.GetString());
+                }
+
+                // EXTRACT CONTENT
+                if (!responseMessage.TryGetProperty(
+                    "content",
+                    out var content) ||
+                    content.ValueKind == JsonValueKind.Null ||
+                    content.ValueKind == JsonValueKind.Undefined)
+                {
+                    throw new InvalidOperationException(
+                        $"OpenRouter returned empty content. " +
+                        $"Finish reason: {finishReason}. " +
+                        $"Message: {responseMessage.GetRawText()}");
+                }
+
+                string result;
+
+                // STANDARD STRING RESPONSE
+                if (content.ValueKind == JsonValueKind.String)
+                {
+                    result = content.GetString() ?? "";
+                }
+                // ARRAY CONTENT RESPONSE
+                else if (content.ValueKind == JsonValueKind.Array)
+                {
+                    var parts = new List<string>();
+
+                    foreach (var part in content.EnumerateArray())
+                    {
+                        if (part.ValueKind == JsonValueKind.Object &&
+                            part.TryGetProperty(
+                                "text",
+                                out var text) &&
+                            text.ValueKind == JsonValueKind.String)
+                        {
+                            parts.Add(text.GetString() ?? "");
+                        }
+                    }
+
+                    result = string.Join("\n", parts);
+                }
+                else
+                {
+                    throw new InvalidOperationException(
+                        $"Unsupported OpenRouter content format: {content.ValueKind}. " +
+                        $"Finish reason: {finishReason}.");
+                }
+
+                if (string.IsNullOrWhiteSpace(result))
+                {
+                    throw new InvalidOperationException(
+                        $"OpenRouter returned empty content. " +
+                        $"Finish reason: {finishReason}. Response: " +
+                        responseContent[..Math.Min(
+                            responseContent.Length, 2000)]);
+                }
+
+                // VALIDATE GENERATED JSON
+                try
+                {
+                    using var resultJson =
+                        JsonDocument.Parse(result);
+
+                    return resultJson.RootElement.GetRawText();
+                }
+                catch (JsonException ex)
+                {
+                    throw new InvalidOperationException(
+                        $"OpenRouter returned invalid JSON. " +
+                        $"Finish reason: {finishReason}. " +
+                        $"Details: {ex.Message}. " +
+                        $"Generated content: " +
+                        result[..Math.Min(result.Length, 2000)]);
+                }
+            }
+            catch (JsonException ex)
             {
                 throw new InvalidOperationException(
-                    "Gemini did not return a response. Please try again."
-                );
+                    $"Could not parse OpenRouter response. " +
+                    $"Details: {ex.Message}. Response: " +
+                    responseContent[..Math.Min(
+                        responseContent.Length, 2000)]);
             }
-
-            var candidate = candidates[0];
-
-            if (!candidate.TryGetProperty(
-                "content",
-                out var content) ||
-                !content.TryGetProperty(
-                    "parts",
-                    out var parts))
-            {
-                throw new InvalidOperationException(
-                    "Gemini returned an incomplete response."
-                );
-            }
-
-            string result = string.Join(
-                "",
-                parts.EnumerateArray()
-                    .Where(part =>
-                        part.TryGetProperty("text", out _))
-                    .Select(part =>
-                        part.GetProperty("text").GetString())
-                    .Where(text =>
-                        !string.IsNullOrWhiteSpace(text))
-            );
-
-            if (string.IsNullOrWhiteSpace(result))
-                throw new InvalidOperationException(
-                    "Gemini returned an empty response."
-                );
-
-            using var resultJson = JsonDocument.Parse(result);
-
-            return resultJson.RootElement.GetRawText();
         }
 
         // VALIDATE SOURCE TEXT

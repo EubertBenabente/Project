@@ -1,5 +1,7 @@
 
 using Microsoft.AspNetCore.Http;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -8,16 +10,17 @@ namespace Skwela.API.Services
     public class GeminiScheduleService
     {
         private readonly IHttpClientFactory _httpClientFactory;
-        private readonly IConfiguration _configuration;
 
-        private const string Model = "gemini-3.8-flash";
+        private const string Model =
+            "nvidia/nemotron-3.5-super-vl:free";
+
+        private const int MaxAttempts = 2;
 
         public GeminiScheduleService(
             IHttpClientFactory httpClientFactory,
             IConfiguration configuration)
         {
             _httpClientFactory = httpClientFactory;
-            _configuration = configuration;
         }
 
         public async Task<string> ExtractScheduleAsync(
@@ -25,12 +28,15 @@ namespace Skwela.API.Services
             CancellationToken cancellationToken = default)
         {
             if (file == null || file.Length == 0)
-                throw new ArgumentException("Please upload a schedule file.");
+                throw new ArgumentException(
+                    "Please upload a schedule file.");
 
             if (file.Length > 10 * 1024 * 1024)
-                throw new ArgumentException("File size must not exceed 10 MB.");
+                throw new ArgumentException(
+                    "File size must not exceed 10 MB.");
 
-            string mimeType = file.ContentType.ToLowerInvariant();
+            string mimeType =
+                file.ContentType.ToLowerInvariant();
 
             string[] allowedTypes =
             {
@@ -42,31 +48,30 @@ namespace Skwela.API.Services
 
             if (!allowedTypes.Contains(mimeType))
                 throw new ArgumentException(
-                    "Only JPG, PNG, WEBP, and PDF files are supported."
-                );
+                    "Only JPG, PNG, WEBP, and PDF files are supported.");
 
-            string? apiKey = _configuration["Gemini:ApiKey"];
+            string? apiKey =
+                Environment.GetEnvironmentVariable(
+                    "OPENROUTER_API_KEY");
 
             if (string.IsNullOrWhiteSpace(apiKey))
                 throw new InvalidOperationException(
-                    "Gemini API key is not configured."
-                );
+                    "OpenRouter API key is not configured. Check your backend .env file.");
 
             await using var memoryStream = new MemoryStream();
 
             await file.CopyToAsync(
                 memoryStream,
-                cancellationToken
-            );
+                cancellationToken);
 
-            string base64File = Convert.ToBase64String(
-                memoryStream.ToArray()
-            );
+            string base64File =
+                Convert.ToBase64String(
+                    memoryStream.ToArray());
 
             string prompt = """
-                Analyze this uploaded class schedule.
+                Analyze the uploaded class schedule carefully.
 
-                Extract every class schedule entry accurately.
+                Extract every visible class schedule entry.
 
                 Identify:
                 - Day of the week
@@ -76,18 +81,22 @@ namespace Skwela.API.Services
                 - Room
                 - Instructor
 
-                Rules:
-                1. Extract only information visible in the file.
-                2. Do not invent missing information.
+                RULES:
+                1. Extract only information visible in the uploaded file.
+                2. Do not invent or assume missing information.
                 3. Use Monday, Tuesday, Wednesday, Thursday,
                    Friday, Saturday, or Sunday for days.
                 4. Use 24-hour time format HH:mm.
                 5. If information is missing or unreadable,
                    use an empty string.
                 6. Include every visible schedule entry.
-                7. Do not include explanations or Markdown.
+                7. Do not combine different subjects.
+                8. Do not duplicate schedule entries.
+                9. Check the schedule carefully before responding.
+                10. Return valid JSON only.
+                11. Do not include explanations or Markdown.
 
-                Return valid JSON using this structure:
+                RETURN THIS JSON STRUCTURE:
 
                 {
                   "schedules": [
@@ -103,139 +112,411 @@ namespace Skwela.API.Services
                 }
                 """;
 
-            var requestBody = new
+            object filePart;
+
+            if (mimeType == "application/pdf")
             {
-                contents = new[]
+                filePart = new
                 {
-                    new
+                    type = "file",
+                    file = new
                     {
-                        parts = new object[]
+                        filename =
+                            string.IsNullOrWhiteSpace(file.FileName)
+                                ? "schedule.pdf"
+                                : file.FileName,
+
+                        file_data =
+                            $"data:{mimeType};base64,{base64File}"
+                    }
+                };
+            }
+            else
+            {
+                filePart = new
+                {
+                    type = "image_url",
+                    image_url = new
+                    {
+                        url =
+                            $"data:{mimeType};base64,{base64File}"
+                    }
+                };
+            }
+
+            var userContent = new object[]
+            {
+                new
+                {
+                    type = "text",
+                    text = prompt
+                },
+                filePart
+            };
+
+            // FIXED: ALWAYS SEND AN ARRAY, NEVER NULL
+            object[] plugins =
+                mimeType == "application/pdf"
+                    ? new object[]
+                    {
+                        new
                         {
-                            new
+                            id = "file-parser",
+                            pdf = new
                             {
-                                text = prompt
-                            },
-                            new
-                            {
-                                inlineData = new
-                                {
-                                    mimeType,
-                                    data = base64File
-                                }
+                                engine = "cloudflare-ai"
                             }
                         }
                     }
-                },
-                generationConfig = new
+                    : Array.Empty<object>();
+
+            var requestBody = new
+            {
+                model = Model,
+
+                messages = new object[]
                 {
-                    temperature = 0.1,
-                    responseMimeType = "application/json"
-                }
+                    new
+                    {
+                        role = "system",
+                        content =
+                            "You are Skwela's AI Schedule Assistant. " +
+                            "Read uploaded class schedules accurately. " +
+                            "Extract all visible schedule entries. " +
+                            "Do not invent missing information. " +
+                            "Return valid JSON immediately. " +
+                            "Do not include reasoning or Markdown."
+                    },
+                    new
+                    {
+                        role = "user",
+                        content = userContent
+                    }
+                },
+
+                temperature = 0.1,
+                max_tokens = 4096,
+
+                reasoning = new
+                {
+                    enabled = false
+                },
+
+                response_format = new
+                {
+                    type = "json_object"
+                },
+
+                plugins
             };
 
-            var client = _httpClientFactory.CreateClient();
+            // REUSE THE EXISTING OPENROUTER HTTP CLIENT
+            var client =
+                _httpClientFactory.CreateClient(
+                    "OpenRouterStudy");
 
-            HttpResponseMessage? response = null;
-
-            for (int attempt = 0; attempt < 3; attempt++)
+            for (int attempt = 1;
+                 attempt <= MaxAttempts;
+                 attempt++)
             {
-                using var request = new HttpRequestMessage(
-                    HttpMethod.Post,
-                    $"https://generativelanguage.googleapis.com/v1beta/models/{Model}:generateContent"
-                );
+                cancellationToken.ThrowIfCancellationRequested();
 
-                request.Headers.Add("x-goog-api-key", apiKey);
-
-                request.Content = JsonContent.Create(requestBody);
-
-                response?.Dispose();
-
-                response = await client.SendAsync(
-                    request,
-                    cancellationToken
-                );
-
-                if (
-                    response.StatusCode !=
-                    System.Net.HttpStatusCode.ServiceUnavailable ||
-                    attempt == 2
-                )
+                try
                 {
-                    break;
+                    using var request =
+                        new HttpRequestMessage(
+                            HttpMethod.Post,
+                            "chat/completions");
+
+                    request.Headers.Authorization =
+                        new AuthenticationHeaderValue(
+                            "Bearer",
+                            apiKey);
+
+                    request.Content =
+                        JsonContent.Create(requestBody);
+
+                    using var response =
+                        await client.SendAsync(
+                            request,
+                            HttpCompletionOption.ResponseHeadersRead,
+                            cancellationToken);
+
+                    string responseContent =
+                        await response.Content.ReadAsStringAsync(
+                            cancellationToken);
+
+                    if (response.IsSuccessStatusCode)
+                    {
+                        return ExtractScheduleResponse(
+                            responseContent);
+                    }
+
+                    // HANDLE RATE LIMIT
+                    if (response.StatusCode ==
+                        HttpStatusCode.TooManyRequests)
+                    {
+                        string error =
+                            GetErrorMessage(responseContent);
+
+                        Console.WriteLine(
+                            $"Schedule AI rate limit: {error}");
+
+                        throw new GeminiRateLimitException(
+                            "OpenRouter request limit reached. Please wait before trying again.");
+                    }
+
+                    // HANDLE TEMPORARY SERVER ERRORS
+                    bool temporaryError =
+                        response.StatusCode ==
+                            HttpStatusCode.InternalServerError ||
+                        response.StatusCode ==
+                            HttpStatusCode.BadGateway ||
+                        response.StatusCode ==
+                            HttpStatusCode.ServiceUnavailable ||
+                        response.StatusCode ==
+                            HttpStatusCode.GatewayTimeout;
+
+                    if (temporaryError &&
+                        attempt < MaxAttempts)
+                    {
+                        TimeSpan delay =
+                            TimeSpan.FromSeconds(3);
+
+                        Console.WriteLine(
+                            $"OpenRouter temporary error. Attempt {attempt}/{MaxAttempts}. Retrying in {delay.TotalSeconds} seconds.");
+
+                        await Task.Delay(
+                            delay,
+                            cancellationToken);
+
+                        continue;
+                    }
+
+                    string apiError =
+                        GetErrorMessage(responseContent);
+
+                    Console.WriteLine(
+                        $"Schedule AI API error: {(int)response.StatusCode} {apiError}");
+
+                    throw new InvalidOperationException(
+                        $"OpenRouter API error ({(int)response.StatusCode}): {apiError}");
+                }
+                catch (GeminiRateLimitException)
+                {
+                    throw;
+                }
+                catch (TaskCanceledException)
+                    when (!cancellationToken.IsCancellationRequested)
+                {
+                    throw new TimeoutException(
+                        "Schedule extraction took too long. Please try again.");
+                }
+                catch (HttpRequestException ex)
+                {
+                    if (attempt >= MaxAttempts)
+                    {
+                        Console.WriteLine(
+                            $"OpenRouter connection failed: {ex.Message}");
+
+                        throw new InvalidOperationException(
+                            "Could not connect to OpenRouter. Please try again later.",
+                            ex);
+                    }
+
+                    Console.WriteLine(
+                        $"OpenRouter connection error. Attempt {attempt}/{MaxAttempts}: {ex.Message}");
+
+                    await Task.Delay(
+                        TimeSpan.FromSeconds(3),
+                        cancellationToken);
+                }
+            }
+
+            throw new InvalidOperationException(
+                "Schedule extraction failed after multiple attempts. Please try again.");
+        }
+
+        // EXTRACT API ERROR MESSAGE
+        private static string GetErrorMessage(
+            string responseContent)
+        {
+            try
+            {
+                using var document =
+                    JsonDocument.Parse(responseContent);
+
+                if (document.RootElement.TryGetProperty(
+                    "error",
+                    out var error))
+                {
+                    if (error.TryGetProperty(
+                        "message",
+                        out var message))
+                    {
+                        return message.GetString() ??
+                            "Unknown OpenRouter API error.";
+                    }
+
+                    return error.GetRawText();
+                }
+            }
+            catch (JsonException)
+            {
+                // Ignore invalid JSON.
+            }
+
+            return responseContent;
+        }
+
+        // EXTRACT OPENROUTER RESPONSE
+        private static string ExtractScheduleResponse(
+            string responseContent)
+        {
+            try
+            {
+                using var responseJson =
+                    JsonDocument.Parse(responseContent);
+
+                var root = responseJson.RootElement;
+
+                if (root.TryGetProperty(
+                    "error",
+                    out var error))
+                {
+                    throw new InvalidOperationException(
+                        "OpenRouter error: " +
+                        GetErrorMessage(responseContent));
                 }
 
-                int delaySeconds = (int)Math.Pow(2, attempt + 1);
+                if (!root.TryGetProperty(
+                    "choices",
+                    out var choices) ||
+                    choices.ValueKind != JsonValueKind.Array ||
+                    choices.GetArrayLength() == 0)
+                {
+                    throw new InvalidOperationException(
+                        "OpenRouter did not return a schedule. Response: " +
+                        responseContent[..Math.Min(
+                            responseContent.Length, 2000)]);
+                }
 
-                await Task.Delay(
-                    TimeSpan.FromSeconds(delaySeconds),
-                    cancellationToken
-                );
+                var choice = choices[0];
+
+                string finishReason = "unknown";
+
+                if (choice.TryGetProperty(
+                    "finish_reason",
+                    out var finish))
+                {
+                    finishReason = finish.ToString();
+                }
+
+                if (!choice.TryGetProperty(
+                    "message",
+                    out var message))
+                {
+                    throw new InvalidOperationException(
+                        "OpenRouter returned no message.");
+                }
+
+                if (!message.TryGetProperty(
+                    "content",
+                    out var content) ||
+                    content.ValueKind == JsonValueKind.Null)
+                {
+                    throw new InvalidOperationException(
+                        $"OpenRouter returned empty content. Finish reason: {finishReason}.");
+                }
+
+                string extractedText;
+
+                if (content.ValueKind == JsonValueKind.String)
+                {
+                    extractedText =
+                        content.GetString() ?? "";
+                }
+                else if (content.ValueKind == JsonValueKind.Array)
+                {
+                    var parts = new List<string>();
+
+                    foreach (var part in content.EnumerateArray())
+                    {
+                        if (part.ValueKind == JsonValueKind.Object &&
+                            part.TryGetProperty(
+                                "text",
+                                out var text) &&
+                            text.ValueKind == JsonValueKind.String)
+                        {
+                            parts.Add(text.GetString() ?? "");
+                        }
+                    }
+
+                    extractedText =
+                        string.Join("\n", parts);
+                }
+                else
+                {
+                    throw new InvalidOperationException(
+                        "OpenRouter returned an unsupported content format.");
+                }
+
+                if (string.IsNullOrWhiteSpace(extractedText))
+                {
+                    throw new InvalidOperationException(
+                        $"OpenRouter returned empty schedule data. Finish reason: {finishReason}.");
+                }
+
+                // REMOVE POSSIBLE MARKDOWN CODE FENCES
+                extractedText = extractedText.Trim();
+
+                if (extractedText.StartsWith("```"))
+                {
+                    int firstLine =
+                        extractedText.IndexOf('\n');
+
+                    if (firstLine >= 0)
+                    {
+                        extractedText =
+                            extractedText[(firstLine + 1)..];
+                    }
+
+                    int lastFence =
+                        extractedText.LastIndexOf("```");
+
+                    if (lastFence >= 0)
+                    {
+                        extractedText =
+                            extractedText[..lastFence];
+                    }
+                }
+
+                extractedText = extractedText.Trim();
+
+                using var extractedJson =
+                    JsonDocument.Parse(extractedText);
+
+                var scheduleRoot =
+                    extractedJson.RootElement;
+
+                if (!scheduleRoot.TryGetProperty(
+                    "schedules",
+                    out var schedules) ||
+                    schedules.ValueKind != JsonValueKind.Array)
+                {
+                    throw new InvalidOperationException(
+                        "The extracted schedule has an invalid format.");
+                }
+
+                return scheduleRoot.GetRawText();
             }
-
-            using var finalResponse = response ??
-                throw new InvalidOperationException(
-                    "Gemini did not return a response."
-                );
-
-            string responseContent =
-                await finalResponse.Content.ReadAsStringAsync(
-                    cancellationToken
-                );
-
-            if (!finalResponse.IsSuccessStatusCode)
+            catch (JsonException ex)
             {
                 throw new InvalidOperationException(
-                    $"Gemini API error: {responseContent}"
-                );
+                    $"OpenRouter returned invalid schedule JSON. Details: {ex.Message}. Response: " +
+                    responseContent[..Math.Min(
+                        responseContent.Length, 2000)]);
             }
-
-            using var responseJson = JsonDocument.Parse(
-                responseContent
-            );
-
-            var root = responseJson.RootElement;
-
-            if (!root.TryGetProperty(
-                "candidates", out var candidates) ||
-                candidates.GetArrayLength() == 0)
-            {
-                throw new InvalidOperationException(
-                    "Gemini did not return a schedule."
-                );
-            }
-
-            var parts = candidates[0]
-                .GetProperty("content")
-                .GetProperty("parts");
-
-            string extractedText = string.Join(
-                "",
-                parts.EnumerateArray()
-                    .Where(p => p.TryGetProperty("text", out _))
-                    .Select(p => p.GetProperty("text").GetString())
-                    .Where(t => !string.IsNullOrWhiteSpace(t))
-            );
-
-            if (string.IsNullOrWhiteSpace(extractedText))
-            {
-                throw new InvalidOperationException(
-                    "Gemini returned an empty response."
-                );
-            }
-
-            using var extractedJson = JsonDocument.Parse(
-                extractedText
-            );
-
-            if (!extractedJson.RootElement.TryGetProperty(
-                "schedules", out _))
-            {
-                throw new InvalidOperationException(
-                    "The extracted schedule has an invalid format."
-                );
-            }
-
-            return extractedText;
         }
     }
 }

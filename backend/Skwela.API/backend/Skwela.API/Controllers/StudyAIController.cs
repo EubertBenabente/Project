@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Skwela.API.Services;
+using System.Text.Json;
 
 namespace Skwela.API.Controllers
 {
@@ -44,12 +45,23 @@ namespace Skwela.API.Controllers
                         cancellationToken
                     );
 
+                using var document = JsonDocument.Parse(result);
+
                 return Ok(new
                 {
                     message = "Quiz generated successfully.",
-                    data = System.Text.Json.JsonDocument.Parse(
-                        result
-                    ).RootElement
+                    data = document.RootElement.Clone()
+                });
+            }
+            catch (GeminiRateLimitException ex)
+            {
+                Console.WriteLine("STUDY QUIZ RATE LIMIT:");
+                Console.WriteLine(ex.Message);
+
+                return StatusCode(429, new
+                {
+                    message = ex.Message,
+                    error = "GEMINI_RATE_LIMIT"
                 });
             }
             catch (ArgumentException ex)
@@ -57,6 +69,14 @@ namespace Skwela.API.Controllers
                 return BadRequest(new
                 {
                     message = ex.Message
+                });
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
+                return StatusCode(499, new
+                {
+                    message = "The quiz generation request was cancelled."
                 });
             }
             catch (Exception ex)
@@ -95,12 +115,23 @@ namespace Skwela.API.Controllers
                         cancellationToken
                     );
 
+                using var document = JsonDocument.Parse(result);
+
                 return Ok(new
                 {
                     message = "Reviewer generated successfully.",
-                    data = System.Text.Json.JsonDocument.Parse(
-                        result
-                    ).RootElement
+                    data = document.RootElement.Clone()
+                });
+            }
+            catch (GeminiRateLimitException ex)
+            {
+                Console.WriteLine("STUDY REVIEWER RATE LIMIT:");
+                Console.WriteLine(ex.Message);
+
+                return StatusCode(429, new
+                {
+                    message = ex.Message,
+                    error = "GEMINI_RATE_LIMIT"
                 });
             }
             catch (ArgumentException ex)
@@ -108,6 +139,14 @@ namespace Skwela.API.Controllers
                 return BadRequest(new
                 {
                     message = ex.Message
+                });
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
+                return StatusCode(499, new
+                {
+                    message = "The reviewer generation request was cancelled."
                 });
             }
             catch (Exception ex)

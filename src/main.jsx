@@ -4,11 +4,14 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.jsx'
 import './styles/theme.css'
+import { FeedbackProvider } from './components/modal.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <FeedbackProvider>
+        <App />
+      </FeedbackProvider>
     </BrowserRouter>
   </StrictMode>,
 )

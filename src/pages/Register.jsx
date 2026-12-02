@@ -3,11 +3,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import '../styles/auth.css'
 import { registerAccount } from '../services/auth'
 import PasswordToggleIcon from '../components/PasswordToggleIcon'
+import { useFeedback } from '../components/feedback-context.js'
 
 export default function Register() {
   const navigate = useNavigate()
+  const feedback = useFeedback()
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
-  const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
@@ -30,31 +31,31 @@ export default function Register() {
 
   function handleChange(e) {
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }))
-    setError('')
   }
 
   async function handleSubmit(e) {
     e.preventDefault()
     if (form.password.length < 8) {
-      setError('Password must be at least 8 characters.')
+      feedback.warning('Password must be at least 8 characters.')
       return
     }
     if (!/\d/.test(form.password) || !/[^A-Za-z0-9]/.test(form.password)) {
-      setError('Password must include a number and a special character.')
+      feedback.warning('Password must include a number and a special character.')
       return
     }
     if (form.password !== form.confirm) {
-      setError('Passwords do not match.')
+      feedback.warning('Passwords do not match.')
       return
     }
 
     setLoading(true)
-    setError('')
+    feedback.loading('Creating your account…')
     try {
       await registerAccount(form)
+      feedback.success('Your account has been created.')
       navigate('/login', { replace: true, state: { authEntry: true } })
     } catch (err) {
-      setError(err.message || 'Unable to create account.')
+      feedback.error(err.message || 'Unable to create account.')
     } finally {
       setLoading(false)
     }
@@ -81,8 +82,6 @@ export default function Register() {
         <p className="subtitle">Start your learning journey today</p>
 
         <form onSubmit={handleSubmit} className="form" noValidate>
-          {error && <div className="error" role="alert">{error}</div>}
-
           <div className="field">
             <label htmlFor="register-name" className="label">Full name</label>
             <input
