@@ -1,5 +1,6 @@
 
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   generateAIStudyQuiz,
   generateAIReviewer,
@@ -18,6 +19,12 @@ import { useFeedback } from "../components/feedback-context.js";
 
 export default function Study() {
   const feedback = useFeedback();
+  const navigate = useNavigate();
+
+  const isGuest =
+    localStorage.getItem("skwela_guest_session") === "true" &&
+    !localStorage.getItem("skwela_token");
+
   const fileInput = useRef(null);
   const quizFileInput = useRef(null);
 
@@ -30,7 +37,7 @@ export default function Study() {
   const [uploadedFiles, setUploadedFiles] = useState([]);
   const [generatedFiles, setGeneratedFiles] = useState([]);
 
-  const [libraryLoading, setLibraryLoading] = useState(true);
+  const [libraryLoading, setLibraryLoading] = useState(!isGuest);
   const [storageError, setStorageError] = useState("");
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [deletingFileId, setDeletingFileId] = useState(null);
@@ -61,6 +68,11 @@ export default function Study() {
     let isMounted = true;
 
     async function loadStudyLibrary() {
+      if (isGuest) {
+        setLibraryLoading(false);
+        return;
+      }
+
       try {
         const [backendFiles, backendReviewers] = await Promise.all([
           getStudyFiles(),
@@ -127,7 +139,7 @@ export default function Study() {
     return () => {
       isMounted = false;
     };
-  }, [feedback]);
+  }, [feedback, isGuest]);
 
   // SIMULATED PREPARATION PROGRESS FOR SELECTED FILES
   useEffect(() => {
@@ -163,15 +175,19 @@ export default function Study() {
   }, [quizSourceFile, quizUploadProgress]);
 
   function openFilePicker() {
+    if (isGuest) return;
     fileInput.current?.click();
   }
 
   function openQuizFilePicker() {
+    if (isGuest) return;
     quizFileInput.current?.click();
   }
 
   // SELECT QUIZ SOURCE FILE
   function handleQuizFileChange(event) {
+    if (isGuest) return;
+
     const [file] = Array.from(event.target.files || []);
 
     event.target.value = "";
@@ -208,6 +224,8 @@ export default function Study() {
 
   // GENERATE AI QUIZ
   async function handleGenerateQuiz() {
+    if (isGuest) return;
+
     if (!quizSourceFile) {
       setQuizError("Upload a source file before generating the quiz.");
       return;
@@ -304,6 +322,8 @@ export default function Study() {
 
   // REVIEWER FILE SELECTION
   function handleFileChange(event) {
+    if (isGuest) return;
+
     const newFiles = Array.from(event.target.files || []);
 
     event.target.value = "";
@@ -352,7 +372,7 @@ export default function Study() {
 
   // UPLOAD SELECTED FILES TO ASP.NET BACKEND
   async function addUploadedFiles() {
-    if (uploadingFiles || files.length === 0) return;
+    if (isGuest || uploadingFiles || files.length === 0) return;
 
     setUploadingFiles(true);
     setStorageError("");
@@ -410,6 +430,8 @@ export default function Study() {
 
   // OPEN REVIEWER GENERATION
   function openGeneration(file) {
+    if (isGuest) return;
+
     setActiveFile(file);
     setActiveReviewer(null);
     setGenerateProgress(0);
@@ -420,6 +442,8 @@ export default function Study() {
 
   // GENERATE AND SAVE REVIEWER TO SKWELADB
   async function handleGenerateReviewer() {
+    if (isGuest) return;
+
     if (!activeFile) {
       setReviewerError("Please select a source file.");
       return;
@@ -538,7 +562,7 @@ export default function Study() {
 
   // DOWNLOAD ACTUAL GENERATED PDF FROM BACKEND
   async function downloadReviewer(file) {
-    if (downloadingReviewerId !== null) return;
+    if (isGuest || downloadingReviewerId !== null) return;
 
     setDownloadingReviewerId(file.id);
 
@@ -576,7 +600,7 @@ export default function Study() {
 
   // DELETE UPLOADED FILE FROM BACKEND
   async function removeUploadedFile(fileToRemove) {
-    if (deletingFileId !== null) return;
+    if (isGuest || deletingFileId !== null) return;
 
     const confirmed = await feedback.confirm({
       title: "Delete uploaded file?",
@@ -624,6 +648,8 @@ export default function Study() {
 
   // DELETE GENERATED REVIEWER AND ITS PHYSICAL PDF
   async function removeGeneratedFile(fileToRemove) {
+    if (isGuest) return;
+
     const confirmed = await feedback.confirm({
       title: "Delete generated reviewer?",
       message: `"${fileToRemove.name}" will be permanently removed.`,
@@ -672,6 +698,46 @@ export default function Study() {
         0
       )
     : 0;
+
+  // GUEST ACCESS RESTRICTION
+  if (isGuest) {
+    return (
+      <main className="study-page study-page--guest">
+        <section
+          className="study-guest-card"
+          aria-labelledby="study-guest-title"
+          aria-describedby="study-guest-description"
+        >
+          <div className="study-guest-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 5.5c2.8-.9 5.6-.5 8 1.2v13c-2.4-1.7-5.2-2.1-8-1.2v-13Z" />
+              <path d="M20 5.5c-2.8-.9-5.6-.5-8 1.2v13c2.4-1.7 5.2-2.1 8-1.2v-13Z" />
+            </svg>
+          </div>
+
+          <span className="study-guest-label">Registered account</span>
+          <h2 id="study-guest-title">Study Tools Require an Account</h2>
+
+          <p id="study-guest-description">
+            Register or sign in to access document uploads,
+            AI-generated reviewers, and practice quizzes.
+          </p>
+
+          <button
+            type="button"
+            className="study-guest-action"
+            onClick={() =>
+              navigate("/login", {
+                state: { authEntry: true },
+              })
+            }
+          >
+            Register or Sign In
+          </button>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="study-page">

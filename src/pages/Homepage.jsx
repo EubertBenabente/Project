@@ -7,6 +7,7 @@ import '../styles/Home.css'
 import Navbar, { ScheduleIcon } from '../components/navbar'
 import ClassReminderNotification from '../components/ClassReminderNotification'
 import { SCHEDULE_STORAGE_KEY } from '../services/schedule'
+import { beginLogoutTransition } from '../services/auth'
 import TasksEvents, { AddItemModal } from './TasksEvents'
 import Study from './Study'
 import GwaCalculato from './GwaCalculato'
@@ -92,7 +93,7 @@ function SettingsGearIcon() {
 }
 
 /* ============================================================
-   Account-specific storage helpers
+   Account and guest storage helpers
    ============================================================ */
 
 function getUserStorageKey(userId, key) {
@@ -105,6 +106,22 @@ function getUserStorageKey(userId, key) {
   }
 
   return `skwela_${String(userId)}_${key}`
+}
+
+function getOrCreateGuestId() {
+  let guestId = localStorage.getItem('skwela_guest_id')
+
+  if (!guestId) {
+    const uniqueId =
+      window.crypto?.randomUUID?.() ||
+      `${Date.now()}-${Math.random().toString(36).slice(2)}`
+
+    guestId = `guest-${uniqueId}`
+
+    localStorage.setItem('skwela_guest_id', guestId)
+  }
+
+  return guestId
 }
 
 function readUserArray(userId, key) {
@@ -208,7 +225,7 @@ export default function Homepage() {
   const location = useLocation()
   const feedback = useFeedback()
 
-  /* Authenticated user */
+  /* Account or guest user */
 
   const [userId, setUserId] = useState(null)
   const [user, setUser] = useState(null)
@@ -226,19 +243,80 @@ export default function Homepage() {
   const [scheduleClasses, setScheduleClasses] = useState([])
   const [scheduleTime, setScheduleTime] = useState(() => new Date())
 
-  /* Load authenticated account before loading account data */
+  const isGuest =
+    typeof userId === 'string' &&
+    userId.startsWith('guest-')
+
+  /* Load account or guest before loading dashboard data */
 
   useEffect(() => {
     let cancelled = false
 
-    async function loadAuthenticatedUser() {
+    async function loadGuestAccount() {
+      const guestSetup = JSON.parse(
+        localStorage.getItem('skwela_setup_guest') || '{}'
+      )
+
+      if (guestSetup.setupComplete !== true) {
+        throw new Error('Please complete your setup first.')
+      }
+
+      if (cancelled) return
+
+      const guestId = getOrCreateGuestId()
+
+      setUserId(guestId)
+
+      setUser({
+        id: guestId,
+        fullName: guestSetup.name || 'Guest',
+        name: guestSetup.name || 'Guest',
+        isGuest: true,
+      })
+
+      setSetup(guestSetup)
+
+      setTasks(readUserArray(guestId, 'te_items'))
+
+      setScheduleClasses(
+        readScheduleClasses(guestId)
+      )
+
+      const savedStreak = localStorage.getItem(
+        getUserStorageKey(guestId, 'streak')
+      )
+
+      setStreak(Number(savedStreak || 0))
+
+      const attendanceKey = getUserStorageKey(
+        guestId,
+        'attendance_streak_enabled'
+      )
+
+      setAttendanceEnabled(
+        localStorage.getItem(attendanceKey) !== 'false'
+      )
+
+      setScheduleTime(new Date())
+    }
+
+    async function loadAccount() {
       try {
         const token = localStorage.getItem('skwela_token')
+        const guestSession =
+          localStorage.getItem('skwela_guest_session') === 'true'
+
+        /* GUEST ACCOUNT */
+
+        if (!token && guestSession) {
+          await loadGuestAccount()
+          return
+        }
+
+        /* REGISTERED ACCOUNT */
 
         if (!token) {
-          throw new Error(
-            'Your session has expired. Please log in again.'
-          )
+          throw new Error('Please complete setup or sign in.')
         }
 
         const response = await fetch(
@@ -267,6 +345,16 @@ export default function Homepage() {
           result.user.id === null ||
           result.user.id === undefined
         ) {
+          if (
+            (response.status === 401 || response.status === 403) &&
+            guestSession
+          ) {
+            localStorage.removeItem('skwela_token')
+            localStorage.removeItem('skwela_user')
+            await loadGuestAccount()
+            return
+          }
+
           throw new Error(
             result.message || 'Could not verify your account.'
           )
@@ -280,14 +368,14 @@ export default function Homepage() {
         setUserId(authenticatedUserId)
         setUser(authenticatedUser)
 
-        /* Update cached user information */
-
         localStorage.setItem(
           'skwela_user',
           JSON.stringify(authenticatedUser)
         )
 
-        /* Load this account's settings */
+        localStorage.removeItem('skwela_guest_session')
+
+        /* Load registered user's settings */
 
         let savedSetup = null
 
@@ -306,19 +394,19 @@ export default function Homepage() {
 
         setSetup(savedSetup)
 
-        /* Load this account's tasks only */
+        /* Load registered user's tasks */
 
         setTasks(
           readUserArray(authenticatedUserId, 'te_items')
         )
 
-        /* Load this account's schedule only */
+        /* Load registered user's schedule */
 
         setScheduleClasses(
           readScheduleClasses(authenticatedUserId)
         )
 
-        /* Load this account's streak */
+        /* Load registered user's streak */
 
         const savedStreak = localStorage.getItem(
           getUserStorageKey(authenticatedUserId, 'streak')
@@ -326,7 +414,7 @@ export default function Homepage() {
 
         setStreak(Number(savedStreak || 0))
 
-        /* Load this account's attendance setting */
+        /* Load registered user's attendance setting */
 
         const attendanceKey = getUserStorageKey(
           authenticatedUserId,
@@ -338,6 +426,7 @@ export default function Homepage() {
         )
 
         setScheduleTime(new Date())
+
       } catch (error) {
         console.error('Account loading error:', error)
 
@@ -353,7 +442,7 @@ export default function Homepage() {
       }
     }
 
-    loadAuthenticatedUser()
+    loadAccount()
 
     return () => {
       cancelled = true
@@ -375,7 +464,7 @@ export default function Homepage() {
 
   const verse = VERSES[new Date().getDay() % VERSES.length]
 
-  /* Save tasks using the authenticated account ID */
+  /* Save tasks for the current account or guest */
 
   function saveTasks(next) {
     if (!userId) {
@@ -457,7 +546,7 @@ export default function Homepage() {
       })
   }
 
-  /* Refresh this account's schedule */
+  /* Refresh current account or guest schedule */
 
   useEffect(() => {
     if (!userId) return undefined
@@ -509,6 +598,15 @@ export default function Homepage() {
     event.target.value = ''
 
     if (!file) return
+
+    if (isGuest) {
+      const message =
+        'AI schedule import requires a registered account. You can still add your classes manually.'
+
+      setScheduleImportError(message)
+      feedback.info(message)
+      return
+    }
 
     const allowedTypes = [
       'image/jpeg',
@@ -719,6 +817,18 @@ export default function Homepage() {
   }
 
   function openScheduleImport() {
+    if (isGuest) {
+      feedback.info(
+        'AI schedule import requires a registered Skwela account. You can still add your classes manually.',
+        {
+          title: 'Registered Account Required',
+          confirmLabel: 'Continue',
+        }
+      )
+      setQuickActionsOpen(false)
+      return
+    }
+
     setScheduleImportError('')
     setSchedulePreview([])
     setQuickActionsOpen(false)
@@ -759,6 +869,11 @@ export default function Homepage() {
     }
   }, [])
 
+  function openSettings() {
+    setSettingsOpen(false)
+    navigate('/settings')
+  }
+
   useEffect(() => {
     if (!scheduleImportOpen) return undefined
 
@@ -779,22 +894,17 @@ export default function Homepage() {
 
   async function handleLogout() {
     const confirmed = await feedback.confirm({
-      title: 'Sign out?',
-      message: 'You will need to sign in again to access your account.',
-      confirmLabel: 'Sign out',
+      title: isGuest ? 'Exit guest session?' : 'Sign out?',
+      message: isGuest
+        ? 'You will return to the setup page. Your guest data will remain saved in this browser.'
+        : 'You will need to sign in again to access your account.',
+      confirmLabel: isGuest ? 'Exit guest session' : 'Sign out',
     })
 
     if (!confirmed) return
 
     try {
-      localStorage.removeItem('skwela_user')
-      localStorage.removeItem('skwela_token')
-
-      navigate('/login', {
-        state: {
-          authEntry: true,
-        },
-      })
+      beginLogoutTransition()
     } catch (error) {
       feedback.error(
         error.message || 'Could not sign out. Please try again.'
@@ -923,13 +1033,9 @@ export default function Homepage() {
 
         <button
           type="button"
-          onClick={() => navigate('/login', {
-            state: {
-              authEntry: true,
-            },
-          })}
+          onClick={() => navigate('/setup', { replace: true })}
         >
-          Return to Login
+          Return to Setup
         </button>
       </div>
     )
@@ -972,7 +1078,7 @@ export default function Homepage() {
               </div>
 
               <div className="user-role">
-                Student
+                {isGuest ? 'Guest Student' : 'Student'}
               </div>
             </div>
           </div>
@@ -1068,28 +1174,20 @@ export default function Homepage() {
               {settingsOpen && (
                 <div className="settings-dropdown">
                   <button
-                    onClick={() => setSettingsOpen(false)}
+                    type="button"
+                    onClick={openSettings}
                   >
-                    👤 &nbsp;Profile
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setSettingsOpen(false)
-                      navigate('/settings')
-                    }}
-                  >
-                    <SettingsGearIcon />
-                    Settings
+                    👤 &nbsp;Profile &amp; Settings
                   </button>
 
                   <hr />
 
                   <button
                     className="danger"
+                    type="button"
                     onClick={handleLogout}
                   >
-                    🚪 &nbsp;Sign out
+                    🚪 &nbsp;{isGuest ? 'Exit Guest Mode' : 'Sign out'}
                   </button>
                 </div>
               )}
@@ -1166,7 +1264,7 @@ export default function Homepage() {
                   type="button"
                   aria-label="Settings"
                   title="Settings"
-                  onClick={() => navigate('/settings')}
+                  onClick={openSettings}
                 >
                   <SettingsGearIcon />
                 </button>
@@ -1210,7 +1308,7 @@ export default function Homepage() {
 
                 <button
                   className="home-note"
-                  onClick={() => setNoteModalOpen(true)}
+                  onClick={() => setActiveNav('study')}
                 >
                   <div
                     className="home-note-icon"
@@ -1254,9 +1352,9 @@ export default function Homepage() {
                       Classes
                     </div>
 
-                   <span className="home-card-count">
-                    {upcomingClasses.length}
-                  </span>
+                    <span className="home-card-count">
+                      {upcomingClasses.length}
+                    </span>
                   </div>
 
                   {!nearestUpcomingClass ? (
@@ -1619,7 +1717,7 @@ export default function Homepage() {
                 className="home-quick-action"
                 onClick={() => {
                   setQuickActionsOpen(false)
-                  setNoteModalOpen(true)
+                  setActiveNav('study')
                 }}
               >
                 <span>Study note</span>
@@ -1701,7 +1799,7 @@ export default function Homepage() {
                   className="schedule-import-upload"
                   type="button"
                   autoFocus
-                  disabled={scheduleImportLoading}
+                  disabled={scheduleImportLoading || isGuest}
                   onClick={() => scheduleFileRef.current?.click()}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1710,7 +1808,9 @@ export default function Homepage() {
 
                   {scheduleImportLoading
                     ? 'Analyzing schedule...'
-                    : 'Upload schedule'}
+                    : isGuest
+                      ? 'Register to use AI import'
+                      : 'Upload schedule'}
                 </button>
 
                 <input
@@ -1720,7 +1820,7 @@ export default function Homepage() {
                   accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
                   aria-label="Choose a schedule image or PDF"
                   onChange={handleScheduleUpload}
-                  disabled={scheduleImportLoading}
+                  disabled={scheduleImportLoading || isGuest}
                 />
 
                 <p
@@ -1730,9 +1830,15 @@ export default function Homepage() {
                     marginTop: '10px',
                   }}
                 >
-                  Upload a schedule image or PDF.
-                  <br />
-                  JPG, PNG, WEBP, or PDF. Maximum 10 MB.
+                  {isGuest
+                    ? 'Guest users can add classes manually. Register to use AI schedule import.'
+                    : (
+                      <>
+                        Upload a schedule image or PDF.
+                        <br />
+                        JPG, PNG, WEBP, or PDF. Maximum 10 MB.
+                      </>
+                    )}
                 </p>
               </>
             )}

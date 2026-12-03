@@ -1,3 +1,4 @@
+
 import { useState, useRef, useEffect, useCallback } from 'react'
 import owlImage from '../assets/owl1-transparent.png'
 import { apiRequest } from '../services/api'
@@ -79,14 +80,13 @@ function nextDueInGroup(items) {
 }
 
 /*
-  Every account gets its own localStorage namespace.
-
-  Example:
+  Registered account:
   skwela_user_12_te_items
-  skwela_user_12_te_repeats
-  skwela_user_12_te_checklist
 
-  Old shared keys such as te_items are intentionally not used.
+  Guest account:
+  skwela_guest-XXXXXXXX_te_items
+
+  Each account has its own localStorage namespace.
 */
 
 function getUserStorageKey(userId, key) {
@@ -94,7 +94,13 @@ function getUserStorageKey(userId, key) {
     throw new Error('User account has not been identified.')
   }
 
-  return `skwela_user_${String(userId)}_${key}`
+  const id = String(userId)
+
+  if (id.startsWith('guest-')) {
+    return `skwela_${id}_${key}`
+  }
+
+  return `skwela_user_${id}_${key}`
 }
 
 function loadUserData(userId, key, defaultValue) {
@@ -1253,16 +1259,16 @@ export default function TasksEvents() {
   const [accountLoading, setAccountLoading] = useState(true)
   const [accountError, setAccountError] = useState('')
 
+  const isGuest = Boolean(userId?.startsWith('guest-'))
+
   const [items, setItems] = useState([])
   const [repeats, setRepeats] = useState([])
   const [clItems, setClItems] = useState([])
   const [skipClassroomWarning, setSkipClassroomWarning] = useState(false)
 
-  /*
-    Fetch the authenticated user before loading any account data.
-    This prevents one account's data from appearing while another
-    account is being loaded.
-  */
+  /* ------------------------------------------------------------
+     INITIALIZE REGISTERED OR GUEST ACCOUNT
+     ------------------------------------------------------------ */
 
   useEffect(() => {
     let active = true
@@ -1272,28 +1278,48 @@ export default function TasksEvents() {
       setAccountError('')
 
       try {
-        const profile = await apiRequest('/api/User/profile')
+        const isGuestSession =
+          localStorage.getItem('skwela_guest_session') === 'true' &&
+          !localStorage.getItem('skwela_token')
 
-        const currentUserId = profile?.user?.id
+        let accountId
 
-        if (
-          currentUserId === null ||
-          currentUserId === undefined ||
-          currentUserId === ''
-        ) {
-          throw new Error('Unable to identify the logged-in account.')
+        if (isGuestSession) {
+          accountId = localStorage.getItem('skwela_guest_id')
+
+          if (!accountId) {
+            accountId = `guest-${window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`
+
+            localStorage.setItem('skwela_guest_id', accountId)
+          }
+
+          accountId = String(accountId)
+        } else {
+          const profile = await apiRequest('/api/User/profile')
+          const currentUserId = profile?.user?.id
+
+          if (
+            currentUserId === null ||
+            currentUserId === undefined ||
+            currentUserId === ''
+          ) {
+            throw new Error('Unable to identify the logged-in account.')
+          }
+
+          accountId = String(currentUserId)
         }
-
-        const accountId = String(currentUserId)
 
         const savedItems = loadUserData(accountId, 'te_items', [])
         const savedRepeats = loadUserData(accountId, 'te_repeats', [])
         const savedChecklist = loadUserData(accountId, 'te_checklist', [])
-        const savedWarningPreference = loadUserData(
-          accountId,
-          'te_skip_classroom_warning',
-          false
-        )
+
+        const savedWarningPreference = isGuestSession
+          ? false
+          : loadUserData(
+              accountId,
+              'te_skip_classroom_warning',
+              false
+            )
 
         if (!active) return
 
@@ -1357,7 +1383,7 @@ export default function TasksEvents() {
   }
 
   function saveClassroomWarningPreference(value) {
-    if (!userId) return false
+    if (!userId || isGuest) return false
 
     try {
       saveUserData(userId, 'te_skip_classroom_warning', value)
@@ -1375,7 +1401,14 @@ export default function TasksEvents() {
      ------------------------------------------------------------ */
 
   const loadClassroomData = useCallback(async () => {
-    if (!userId) return false
+    if (!userId || isGuest) {
+      setClassroomConnected(false)
+      setClassroomEmail('')
+      setClassroomAssignments([])
+      setClassroomError('')
+      setClassroomLoading(false)
+      return false
+    }
 
     setClassroomLoading(true)
     setClassroomError('')
@@ -1409,14 +1442,14 @@ export default function TasksEvents() {
     } finally {
       setClassroomLoading(false)
     }
-  }, [userId])
+  }, [userId, isGuest])
 
   /* ------------------------------------------------------------
      AUTOMATIC GOOGLE CLASSROOM REFRESH
      ------------------------------------------------------------ */
 
   useEffect(() => {
-    if (!userId) return
+    if (!userId || isGuest) return
 
     const refreshInterval = setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -1427,13 +1460,21 @@ export default function TasksEvents() {
     return () => {
       clearInterval(refreshInterval)
     }
-  }, [userId, loadClassroomData])
+  }, [userId, isGuest, loadClassroomData])
 
   /* ------------------------------------------------------------
      GOOGLE CLASSROOM CONNECTION
      ------------------------------------------------------------ */
 
   async function startGoogleClassroomConnection() {
+    if (isGuest) {
+      showToast(
+        'Google Classroom connection requires a registered account.',
+        'info'
+      )
+      return
+    }
+
     if (!userId) {
       showToast('Your account is still loading.', 'warning')
       return
@@ -1470,6 +1511,14 @@ export default function TasksEvents() {
   }
 
   function connectClassroom() {
+    if (isGuest) {
+      showToast(
+        'Google Classroom is available to registered accounts only.',
+        'info'
+      )
+      return
+    }
+
     if (!userId) return
 
     if (classroomConnected) {
@@ -1490,7 +1539,7 @@ export default function TasksEvents() {
      ------------------------------------------------------------ */
 
   useEffect(() => {
-    if (!userId) return
+    if (!userId || isGuest) return
 
     const params = new URLSearchParams(window.location.search)
     const result = params.get('googleClassroom')
@@ -1535,7 +1584,7 @@ export default function TasksEvents() {
     }
 
     loadClassroomData()
-  }, [userId, loadClassroomData, showToast])
+  }, [userId, isGuest, loadClassroomData, showToast])
 
   /* ------------------------------------------------------------
      MANUAL TASK ITEMS
@@ -1827,7 +1876,7 @@ export default function TasksEvents() {
       (b.completedAt || '').localeCompare(a.completedAt || '')
     )
 
-  const classroomPendingCount = classroomAssignments.length
+  const classroomPendingCount = isGuest ? 0 : classroomAssignments.length
   const totalPendingCount = pending.length + classroomPendingCount
 
   const groups = groupBy(
@@ -1882,7 +1931,9 @@ export default function TasksEvents() {
     let setup = {}
 
     try {
-      setup = loadUserData(userId, 'setup', {})
+      setup = isGuest
+        ? JSON.parse(localStorage.getItem('skwela_setup_guest') || '{}')
+        : loadUserData(userId, 'setup', {})
     } catch {
       setup = {}
     }
@@ -1932,7 +1983,7 @@ export default function TasksEvents() {
         }
       }
     })
-  }, [userId])
+  }, [userId, isGuest])
 
   /* ============================================================
      ACCOUNT LOADING AND ERROR STATES
@@ -1987,69 +2038,73 @@ export default function TasksEvents() {
           </div>
 
           <div className="te-hero-actions">
-            <button
-              className="te-hero-btn"
-              type="button"
-              title="Sync data"
-              aria-label="Sync data"
-              disabled={classroomLoading}
-              onClick={async () => {
-                feedback.loading('Syncing Google Classroom assignments…')
+            {!isGuest && (
+              <>
+                <button
+                  className="te-hero-btn"
+                  type="button"
+                  title="Sync data"
+                  aria-label="Sync data"
+                  disabled={classroomLoading}
+                  onClick={async () => {
+                    feedback.loading('Syncing Google Classroom assignments…')
 
-                const connected = await loadClassroomData()
+                    const connected = await loadClassroomData()
 
-                showToast(
-                  connected
-                    ? 'Google Classroom assignments synced!'
-                    : 'Unable to sync Google Classroom.',
-                  connected ? 'success' : 'error'
-                )
-              }}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M20 7V3m0 0h-4m4 0-3.2 3.2A8 8 0 0 0 4 9m0 8v4m0 0h4m-4 0 3.2-3.2A8 8 0 0 0 20 15"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
+                    showToast(
+                      connected
+                        ? 'Google Classroom assignments synced!'
+                        : 'Unable to sync Google Classroom.',
+                      connected ? 'success' : 'error'
+                    )
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M20 7V3m0 0h-4m4 0-3.2 3.2A8 8 0 0 0 4 9m0 8v4m0 0h4m-4 0 3.2-3.2A8 8 0 0 0 20 15"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
 
-            <button
-              className="te-hero-btn te-classroom-btn"
-              type="button"
-              onClick={connectClassroom}
-              title={
-                classroomConnected
-                  ? 'Refresh Google Classroom'
-                  : 'Google Classroom'
-              }
-              aria-label="Connect Google Classroom"
-              disabled={classroomLoading}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="2" y="3" width="20" height="18" rx="3" fill="#0f9d58" />
-                <rect x="5" y="6" width="14" height="12" rx="1.5" fill="#fff" />
-                <circle cx="9" cy="10" r="1.7" fill="#fbbc04" />
-                <circle cx="15" cy="10" r="1.7" fill="#4285f4" />
-                <path
-                  d="M6.7 15c.2-1.6 1-2.4 2.3-2.4s2.1.8 2.3 2.4M12.7 15c.2-1.6 1-2.4 2.3-2.4s2.1.8 2.3 2.4"
-                  fill="none"
-                  stroke="#0f9d58"
-                  strokeWidth="1.3"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M4 5V4.5A1.5 1.5 0 0 1 5.5 3H8"
-                  fill="none"
-                  stroke="#34a853"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </button>
+                <button
+                  className="te-hero-btn te-classroom-btn"
+                  type="button"
+                  onClick={connectClassroom}
+                  title={
+                    classroomConnected
+                      ? 'Refresh Google Classroom'
+                      : 'Google Classroom'
+                  }
+                  aria-label="Connect Google Classroom"
+                  disabled={classroomLoading}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="2" y="3" width="20" height="18" rx="3" fill="#0f9d58" />
+                    <rect x="5" y="6" width="14" height="12" rx="1.5" fill="#fff" />
+                    <circle cx="9" cy="10" r="1.7" fill="#fbbc04" />
+                    <circle cx="15" cy="10" r="1.7" fill="#4285f4" />
+                    <path
+                      d="M6.7 15c.2-1.6 1-2.4 2.3-2.4s2.1.8 2.3 2.4M12.7 15c.2-1.6 1-2.4 2.3-2.4s2.1.8 2.3 2.4"
+                      fill="none"
+                      stroke="#0f9d58"
+                      strokeWidth="1.3"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M4 5V4.5A1.5 1.5 0 0 1 5.5 3H8"
+                      fill="none"
+                      stroke="#34a853"
+                      strokeWidth="1.5"
+                    />
+                  </svg>
+                </button>
+              </>
+            )}
 
             <button
               className="te-hero-btn"
@@ -2128,12 +2183,10 @@ export default function TasksEvents() {
         </div>
       </div>
 
-      {/* ========================================================
-          PENDING TAB
-         ======================================================== */}
+      {/* PENDING TAB */}
 
       {tab === 'pending' && (
-        pending.length === 0 && classroomAssignments.length === 0
+        pending.length === 0 && (isGuest || classroomAssignments.length === 0)
           ? (
             <div className="te-empty">
               <div className="te-empty-icon te-empty-smile" aria-hidden="true">
@@ -2166,86 +2219,84 @@ export default function TasksEvents() {
           )
           : (
             <>
-              {/* GOOGLE CLASSROOM ASSIGNMENTS */}
+              {!isGuest && (
+                <div className="te-classroom-assignments">
+                  <div className="te-group-header">
+                    <div className="te-group-label">
+                      <div className="te-group-icon">📁</div>
+                      Google Classroom
+                    </div>
 
-              <div className="te-classroom-assignments">
-                <div className="te-group-header">
-                  <div className="te-group-label">
-                    <div className="te-group-icon">📁</div>
-                    Google Classroom
+                    <span className="te-group-next">
+                      {classroomLoading
+                        ? 'Syncing...'
+                        : `${classroomAssignments.length} unfinished`}
+                    </span>
                   </div>
 
-                  <span className="te-group-next">
-                    {classroomLoading
-                      ? 'Syncing...'
-                      : `${classroomAssignments.length} unfinished`}
-                  </span>
-                </div>
+                  {classroomConnected && classroomEmail && (
+                    <p style={{
+                      fontSize:12,
+                      color:'#8fa0b0',
+                      margin:'0 0 12px'
+                    }}>
+                      Connected: {classroomEmail}
+                    </p>
+                  )}
 
-                {classroomConnected && classroomEmail && (
-                  <p style={{
-                    fontSize:12,
-                    color:'#8fa0b0',
-                    margin:'0 0 12px'
-                  }}>
-                    Connected: {classroomEmail}
-                  </p>
-                )}
-
-                {classroomLoading && (
-                  <p style={{
-                    fontSize:13,
-                    color:'#8fa0b0',
-                    marginBottom:12
-                  }}>
-                    Loading Google Classroom assignments...
-                  </p>
-                )}
-
-                {classroomError && (
-                  <div style={{
-                    padding:12,
-                    marginBottom:12,
-                    borderRadius:8,
-                    background:'#fff0f0',
-                    color:'#c0392b',
-                    fontSize:13
-                  }}>
-                    {classroomError}
-                  </div>
-                )}
-
-                {!classroomConnected && !classroomLoading && (
-                  <div style={{
-                    fontSize:13,
-                    color:'#8fa0b0',
-                    marginBottom:12
-                  }}>
-                    Connect your Google Classroom account to see your assignments.
-                  </div>
-                )}
-
-                {classroomAssignments.map((entry, index) => (
-                  <GoogleClassroomAssignmentCard
-                    key={`${entry.courseId}-${entry.assignment?.id || index}`}
-                    entry={entry}
-                  />
-                ))}
-
-                {classroomConnected &&
-                  !classroomLoading &&
-                  classroomAssignments.length === 0 && (
+                  {classroomLoading && (
                     <p style={{
                       fontSize:13,
                       color:'#8fa0b0',
                       marginBottom:12
                     }}>
-                      No unfinished Google Classroom assignments.
+                      Loading Google Classroom assignments...
                     </p>
                   )}
-              </div>
 
-              {/* MANUAL TASKS */}
+                  {classroomError && (
+                    <div style={{
+                      padding:12,
+                      marginBottom:12,
+                      borderRadius:8,
+                      background:'#fff0f0',
+                      color:'#c0392b',
+                      fontSize:13
+                    }}>
+                      {classroomError}
+                    </div>
+                  )}
+
+                  {!classroomConnected && !classroomLoading && (
+                    <div style={{
+                      fontSize:13,
+                      color:'#8fa0b0',
+                      marginBottom:12
+                    }}>
+                      Connect your Google Classroom account to see your assignments.
+                    </div>
+                  )}
+
+                  {classroomAssignments.map((entry, index) => (
+                    <GoogleClassroomAssignmentCard
+                      key={`${entry.courseId}-${entry.assignment?.id || index}`}
+                      entry={entry}
+                    />
+                  ))}
+
+                  {classroomConnected &&
+                    !classroomLoading &&
+                    classroomAssignments.length === 0 && (
+                      <p style={{
+                        fontSize:13,
+                        color:'#8fa0b0',
+                        marginBottom:12
+                      }}>
+                        No unfinished Google Classroom assignments.
+                      </p>
+                    )}
+                </div>
+              )}
 
               {pending.length > 0 && (
                 <>
@@ -2340,9 +2391,7 @@ export default function TasksEvents() {
           )
       )}
 
-      {/* ========================================================
-          REPEATS TAB
-         ======================================================== */}
+      {/* REPEATS TAB */}
 
       {tab === 'repeats' && (
         repeats.length === 0
@@ -2408,9 +2457,7 @@ export default function TasksEvents() {
           )
       )}
 
-      {/* ========================================================
-          HISTORY TAB
-         ======================================================== */}
+      {/* HISTORY TAB */}
 
       {tab === 'history' && (
         history.length === 0
@@ -2487,15 +2534,13 @@ export default function TasksEvents() {
                         </button>
                       </div>
                     ))}
-                  </div>
-                ))}
+                </div>
+              ))}
             </>
           )
       )}
 
-      {/* ========================================================
-          CHECKLIST TAB
-         ======================================================== */}
+      {/* CHECKLIST TAB */}
 
       {tab === 'checklist' && (
         clItems.length === 0
@@ -2580,11 +2625,9 @@ export default function TasksEvents() {
         {tab === 'history' ? '🗑' : '+'}
       </button>
 
-      {/* ========================================================
-          GOOGLE CLASSROOM CONNECTION MODAL
-         ======================================================== */}
+      {/* GOOGLE CLASSROOM CONNECTION MODAL */}
 
-      {classroomConnectOpen && (
+      {!isGuest && classroomConnectOpen && (
         <div
           className="te-classroom-overlay"
           onClick={event => {
@@ -2684,9 +2727,7 @@ export default function TasksEvents() {
         </div>
       )}
 
-      {/* ========================================================
-          OTHER MODALS
-         ======================================================== */}
+      {/* OTHER MODALS */}
 
       {modal === 'choose' && (
         <ChooseTypeSheet

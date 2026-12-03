@@ -1,15 +1,16 @@
 
 function normalizeLine(value) {
   return String(value || "")
-    .replace(/\s+/g, " ")
+    .replace(/\u00a0/g, " ")
     .replace(/[|]/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
 function parseNumber(value) {
   const cleaned = String(value || "").trim().replace(/,/g, "");
 
-  if (!/^\d+(?:\.\d+)?$/.test(cleaned)) {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(cleaned)) {
     return NaN;
   }
 
@@ -18,9 +19,11 @@ function parseNumber(value) {
 
 function isValidSubject(subject) {
   return (
-    subject.name.length > 1 &&
+    typeof subject.name === "string" &&
+    subject.name.trim().length > 1 &&
     Number.isFinite(subject.units) &&
     subject.units > 0 &&
+    subject.units <= 10 &&
     Number.isFinite(subject.grade) &&
     subject.grade >= 1 &&
     subject.grade <= 5
@@ -35,13 +38,16 @@ function isSemesterHeading(line) {
 
 function cleanSemester(line) {
   return normalizeLine(line)
-    .replace(/^[^a-z0-9]*/i, "")
+    .replace(/^[^a-z0-9]+/i, "")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
 function isIgnoredLine(line) {
   return (
-    /^(code|subject|description|unit|units|time|day|room|grade|comp)$/i.test(line) ||
+    /^(code|subject|description|unit|units|time|day|room|grade|comp)$/i.test(
+      line
+    ) ||
     /\btotal\s+units?\b/i.test(line) ||
     /\btotal\s+gwa\b/i.test(line) ||
     /^semester$/i.test(line) ||
@@ -55,34 +61,55 @@ function isIgnoredLine(line) {
   );
 }
 
+// Detects the beginning of a CTU subject row.
+function startsSubjectRow(line) {
+  return /^CS\s*\d{1,3}\b/i.test(normalizeLine(line));
+}
+
+// Removes CTU subject and curriculum codes from the beginning
+// of a subject description.
 function extractDescription(prefix) {
   let value = normalizeLine(prefix);
 
-  // Remove the first column, for example CS2, CS10, CS5.
-  value = value.replace(/^\s*CS\d+\s+/i, "");
+  // Remove course code: CS2, CS10, CS5, etc.
+  value = value.replace(/^CS\s*\d+\s*/i, "");
 
-  // Remove the subject-code column.
-  // Examples: GEC-MMW, GEC-RPH, GEE-TEM, GEE-GSPS, CEC-US.
+  // Remove GEC, GEE, and CEC codes.
+  // Examples: GEC-MMW, GEC-RPH, GEE-TEM, CEC-US.
   value = value.replace(
-    /^\s*(?:GEC-[A-Z]+|GEE-[A-Z]+|CEC-[A-Z]+)\s+/i,
+    /^(?:GEC|GEE|CEC)\s*-\s*[A-Z0-9-]+\s*/i,
     ""
   );
 
+  // Remove CC codes.
   // Examples: CC 112 L, CC 123L, CC 111.
   value = value.replace(
-    /^\s*CC\s+\d+[A-Z]?(?:\s+[A-Z])?\s+/i,
+    /^CC\s+\d+[A-Z]?(?:\s+[A-Z])?\s*/i,
     ""
   );
 
-  // Examples: NSTP 1, PATHFIT 2, AP 1, PC 121/MATH-E 2.
+  // Remove NSTP, PATHFIT, and AP codes.
+  // Examples: NSTP 1, PATHFIT 2, AP 1.
   value = value.replace(
-    /^\s*(?:NSTP|PATHFIT|AP|PC)\s+[A-Z0-9/-]+(?:\s+\d+)?\s+/i,
+    /^(?:NSTP|PATHFIT|AP)\s+\d+\s*/i,
     ""
   );
 
-  return value.trim();
+  // Remove PC codes.
+  // Example: PC 121/MATH-E 2.
+  value = value.replace(
+    /^PC\s+\d+(?:\/[A-Z-]+)?(?:\s+\d+)?\s*/i,
+    ""
+  );
+
+  return normalizeLine(value);
 }
 
+function getDecimalMatches(line) {
+  return [...line.matchAll(/\b\d{1,2}\.\d{1,2}\b/g)];
+}
+
+// Parses a complete CTU table row.
 function parseTableRow(line) {
   const normalized = normalizeLine(line);
 
@@ -90,26 +117,29 @@ function parseTableRow(line) {
     return null;
   }
 
-  // The unit column is normally 2.00 or 3.00.
-  // The final grade is normally 1.0 through 5.0.
-  const numberPattern = /\b\d+(?:\.\d{1,2})?\b/g;
-  const matches = [...normalized.matchAll(numberPattern)];
+  const matches = getDecimalMatches(normalized);
 
   if (matches.length < 2) {
     return null;
   }
 
+  // CTU grade sheets place units before time and grade.
+  // Units normally appear as 2.00 or 3.00.
   const possibleUnits = matches.find((match) => {
     const number = parseNumber(match[0]);
 
     return (
       Number.isFinite(number) &&
       number > 0 &&
-      number <= 10 &&
-      /^\d+\.\d{2}$/.test(match[0])
+      number <= 10
     );
   });
 
+  if (!possibleUnits) {
+    return null;
+  }
+
+  // The final decimal value in the row is normally the grade.
   const possibleGrade = [...matches]
     .reverse()
     .find((match) => {
@@ -119,15 +149,11 @@ function parseTableRow(line) {
         Number.isFinite(number) &&
         number >= 1 &&
         number <= 5 &&
-        /^\d+\.\d{1,2}$/.test(match[0])
+        match.index > possibleUnits.index
       );
     });
 
-  if (!possibleUnits || !possibleGrade) {
-    return null;
-  }
-
-  if (possibleGrade.index <= possibleUnits.index) {
+  if (!possibleGrade) {
     return null;
   }
 
@@ -143,6 +169,8 @@ function parseTableRow(line) {
   return isValidSubject(subject) ? subject : null;
 }
 
+// Supports simple formats such as:
+// Mathematics in the Modern World 3 1.9
 function parseSimpleRow(line) {
   const normalized = normalizeLine(line);
 
@@ -150,10 +178,12 @@ function parseSimpleRow(line) {
     /^(.+?)\s+(\d+(?:\.\d{1,2})?)\s+([1-5](?:\.\d{1,2})?)$/
   );
 
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
 
   const subject = {
-    name: match[1].trim(),
+    name: normalizeLine(match[1]),
     units: Number(match[2]),
     grade: Number(match[3]),
   };
@@ -168,6 +198,14 @@ function createSemester(name = "") {
   };
 }
 
+function createSubjectKey(subject) {
+  return [
+    subject.name.toLowerCase().replace(/\s+/g, " "),
+    subject.units,
+    subject.grade,
+  ].join("|");
+}
+
 export function parseGwaDocument(text) {
   if (typeof text !== "string" || !text.trim()) {
     throw new Error("The uploaded file contains no readable text.");
@@ -176,62 +214,104 @@ export function parseGwaDocument(text) {
   const lines = text
     .replace(/\r/g, "\n")
     .replace(/[•●▪]/g, " ")
-    .split(/\n/)
+    .split("\n")
     .map(normalizeLine)
     .filter(Boolean);
 
   const semesters = [];
+
   let currentSemester = createSemester("");
   let hasSemesterHeading = false;
+  let pendingRow = "";
 
   const seen = new Set();
 
-  for (const line of lines) {
-    if (isSemesterHeading(line)) {
-      hasSemesterHeading = true;
-
-      if (currentSemester.subjects.length > 0) {
-        semesters.push(currentSemester);
-      }
-
-      currentSemester = createSemester(cleanSemester(line));
-      continue;
+  function addSubject(subject) {
+    if (!subject || !isValidSubject(subject)) {
+      return;
     }
 
-    if (isIgnoredLine(line)) {
-      continue;
-    }
-
-    const subject =
-      parseTableRow(line) ||
-      parseSimpleRow(line);
-
-    if (!subject) {
-      continue;
-    }
-
-    const key = [
-      currentSemester.semester.toLowerCase(),
-      subject.name.toLowerCase(),
-      subject.units,
-      subject.grade,
-    ].join("-");
+    const key = createSubjectKey(subject);
 
     if (seen.has(key)) {
-      continue;
+      return;
     }
 
     seen.add(key);
     currentSemester.subjects.push(subject);
   }
 
-  if (currentSemester.subjects.length > 0) {
-    semesters.push(currentSemester);
+  // Process a complete row, including any wrapped text lines.
+  function flushPendingRow() {
+    if (!pendingRow) {
+      return;
+    }
+
+    const subject =
+      parseTableRow(pendingRow) ||
+      parseSimpleRow(pendingRow);
+
+    addSubject(subject);
+
+    pendingRow = "";
   }
+
+  function saveCurrentSemester() {
+    flushPendingRow();
+
+    if (currentSemester.subjects.length > 0) {
+      semesters.push(currentSemester);
+    }
+  }
+
+  for (const line of lines) {
+    // Start a new semester.
+    if (isSemesterHeading(line)) {
+      saveCurrentSemester();
+
+      hasSemesterHeading = true;
+      currentSemester = createSemester(cleanSemester(line));
+
+      // Allow the same subject in another semester.
+      seen.clear();
+
+      continue;
+    }
+
+    // Ignore headers, totals, and document information.
+    if (isIgnoredLine(line)) {
+      flushPendingRow();
+      continue;
+    }
+
+    // A new CTU subject code means the previous row has ended.
+    if (startsSubjectRow(line)) {
+      flushPendingRow();
+      pendingRow = line;
+      continue;
+    }
+
+    // Collect wrapped subject descriptions and other
+    // continuation lines belonging to the current row.
+    if (pendingRow) {
+      pendingRow += " " + line;
+      continue;
+    }
+
+    // Fallback for simple grade-sheet formats.
+    const subject =
+      parseTableRow(line) ||
+      parseSimpleRow(line);
+
+    addSubject(subject);
+  }
+
+  // Process the final subject row.
+  saveCurrentSemester();
 
   if (semesters.length === 0) {
     throw new Error(
-      "No valid subject rows found. Check the image quality and make sure the subject descriptions, units, and grades are readable."
+      "No valid subject rows found. Check the document quality and make sure subject descriptions, units, and grades are readable."
     );
   }
 
@@ -251,7 +331,10 @@ export function parseGwaDocument(text) {
       semester: semester.semester,
       subjects: semester.subjects,
       totalUnits,
-      gwa: Number((weightedTotal / totalUnits).toFixed(2)),
+      gwa:
+        totalUnits > 0
+          ? Number((weightedTotal / totalUnits).toFixed(2))
+          : null,
     };
   });
 

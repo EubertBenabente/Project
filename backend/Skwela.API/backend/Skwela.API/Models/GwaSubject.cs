@@ -1,6 +1,7 @@
 
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace Skwela.API.Models
 {
@@ -22,6 +23,7 @@ namespace Skwela.API.Models
         [Column(TypeName = "decimal(4,2)")]
         public decimal Grade { get; set; }
 
+        [JsonIgnore]
         public GwaRecord? GwaRecord { get; set; }
     }
 }

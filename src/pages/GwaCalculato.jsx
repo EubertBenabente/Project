@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   getGwaRecords,
   saveGwaRecord,
@@ -48,6 +49,40 @@ function mapImportedSubjects(subjects = []) {
   }));
 }
 
+function getGuestId() {
+  let guestId = localStorage.getItem("skwela_guest_id");
+
+  if (!guestId) {
+    guestId = `guest-${window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+    localStorage.setItem("skwela_guest_id", guestId);
+  }
+
+  return guestId;
+}
+
+function getGuestGwaStorageKey(guestId) {
+  return `skwela_${guestId}_gwa_records`;
+}
+
+function readGuestGwaRecords(guestId) {
+  try {
+    const saved = localStorage.getItem(getGuestGwaStorageKey(guestId));
+    const parsed = saved ? JSON.parse(saved) : [];
+
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    console.error("Could not load guest GWA records.", error);
+    return [];
+  }
+}
+
+function saveGuestGwaRecords(guestId, records) {
+  localStorage.setItem(
+    getGuestGwaStorageKey(guestId),
+    JSON.stringify(records)
+  );
+}
+
 function SubjectEntryTable({ subjects, onUpdate, onRemove, disabled }) {
   return (
     <div className="gwa-calculator-table">
@@ -73,6 +108,7 @@ function SubjectEntryTable({ subjects, onUpdate, onRemove, disabled }) {
             }
             placeholder="e.g., Application Development"
           />
+
           <input
             type="number"
             aria-label="Number of units"
@@ -85,6 +121,7 @@ function SubjectEntryTable({ subjects, onUpdate, onRemove, disabled }) {
               onUpdate(subject.id, "units", event.target.value)
             }
           />
+
           <input
             type="number"
             aria-label="Final grade"
@@ -98,6 +135,7 @@ function SubjectEntryTable({ subjects, onUpdate, onRemove, disabled }) {
             }
             placeholder="Grade"
           />
+
           <button
             type="button"
             aria-label={`Remove ${subject.name || "subject row"}`}
@@ -114,6 +152,15 @@ function SubjectEntryTable({ subjects, onUpdate, onRemove, disabled }) {
 
 export default function GwaCalculato() {
   const feedback = useFeedback();
+  const navigate = useNavigate();
+
+  const [isGuest] = useState(
+    () =>
+      localStorage.getItem("skwela_guest_session") === "true" &&
+      !localStorage.getItem("skwela_token")
+  );
+
+  const [guestId] = useState(() => (isGuest ? getGuestId() : null));
 
   const [subjects, setSubjects] = useState([]);
   const [records, setRecords] = useState([]);
@@ -158,8 +205,14 @@ export default function GwaCalculato() {
       setLoading(true);
       setError("");
 
-      const response = await getGwaRecords();
-      const savedRecords = Array.isArray(response) ? response : [];
+      let savedRecords = [];
+
+      if (isGuest) {
+        savedRecords = readGuestGwaRecords(guestId);
+      } else {
+        const response = await getGwaRecords();
+        savedRecords = Array.isArray(response) ? response : [];
+      }
 
       setRecords(savedRecords);
 
@@ -191,12 +244,17 @@ export default function GwaCalculato() {
     if (!formOpen) return undefined;
 
     function handleEscape(event) {
-      if (event.key === "Escape" && !saving && !importingGrades) {
+      if (
+        event.key === "Escape" &&
+        !saving &&
+        !importingGrades
+      ) {
         setFormOpen(false);
       }
     }
 
     window.addEventListener("keydown", handleEscape);
+
     return () => window.removeEventListener("keydown", handleEscape);
   }, [formOpen, saving, importingGrades]);
 
@@ -213,14 +271,15 @@ export default function GwaCalculato() {
   }
 
   function openManualWorkflow(editing = false) {
-    const rows = editing && subjects.length
-      ? subjects.map((subject) => ({
-          id: `${Date.now()}-${Math.random()}`,
-          name: subject.name,
-          units: String(subject.units),
-          grade: String(subject.grade),
-        }))
-      : [createEmptySubject()];
+    const rows =
+      editing && subjects.length
+        ? subjects.map((subject) => ({
+            id: `${Date.now()}-${Math.random()}`,
+            name: subject.name,
+            units: String(subject.units),
+            grade: String(subject.grade),
+          }))
+        : [createEmptySubject()];
 
     const selectedRecord = records.find(
       (record) => String(record.id) === selectedRecordId
@@ -236,6 +295,17 @@ export default function GwaCalculato() {
   }
 
   function openUploadWorkflow() {
+    if (isGuest) {
+      feedback.info(
+        "Grade sheet uploads require a registered Skwela account. You can continue by entering your grades manually.",
+        {
+          title: "Registered Account Required",
+          confirmLabel: "Continue",
+        }
+      );
+      return;
+    }
+
     setEntryScreen("upload");
     setUploadError("");
   }
@@ -389,13 +459,23 @@ export default function GwaCalculato() {
       feedback.success("The uploaded grades have been calculated.");
     } catch (err) {
       setUploadError(err.message);
-      feedback.warning(
-        err.message || "Check the extracted grades and try again."
-      );
+      feedback.warning(err.message || "Check the extracted grades and try again.");
     }
   }
 
   async function handleGradeFileChange(event) {
+    if (isGuest) {
+      event.currentTarget.value = "";
+      feedback.info(
+        "Grade sheet uploads require a registered Skwela account. You can continue by entering your grades manually.",
+        {
+          title: "Registered Account Required",
+          confirmLabel: "Continue",
+        }
+      );
+      return;
+    }
+
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
 
@@ -488,6 +568,17 @@ export default function GwaCalculato() {
       let recordsToSave = [];
 
       if (entryScreen === "upload") {
+        if (isGuest) {
+          feedback.info(
+            "Grade sheet uploads require a registered Skwela account. You can continue by entering your grades manually.",
+            {
+              title: "Registered Account Required",
+              confirmLabel: "Continue",
+            }
+          );
+          return;
+        }
+
         if (!importedSemesters.length) {
           throw new Error("Upload a grade sheet before saving.");
         }
@@ -536,6 +627,41 @@ export default function GwaCalculato() {
       }
 
       setSaving(true);
+
+      if (isGuest) {
+        const currentRecords = readGuestGwaRecords(guestId);
+
+        const newRecords = recordsToSave.map((item) => ({
+          id: `guest-gwa-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          semester: item.semester,
+          subjects: item.subjects.map((subject) => ({
+            subjectName: subject.name,
+            units: subject.units,
+            grade: subject.grade,
+          })),
+        }));
+
+        const updatedRecords = [...currentRecords, ...newRecords];
+
+        saveGuestGwaRecords(guestId, updatedRecords);
+
+        setRecords(updatedRecords);
+
+        const latestRecord = newRecords[newRecords.length - 1];
+
+        setSelectedRecordId(String(latestRecord.id));
+        setSubjects(mapSavedSubjects(latestRecord.subjects));
+
+        setFormOpen(false);
+        setCalculatedGwa(null);
+        setPreviewSubjects([]);
+        setSemester("");
+        setManualError("");
+
+        feedback.success("Your GWA record has been saved on this device.");
+        return;
+      }
+
       feedback.loading("Saving your semester records...");
 
       let lastResponse = null;
@@ -579,8 +705,10 @@ export default function GwaCalculato() {
       );
     } catch (err) {
       const message = err.message || "Unable to save your GWA record.";
+
       if (entryScreen === "upload") setUploadError(message);
       else setManualError(message);
+
       feedback.error(message);
     } finally {
       setSaving(false);
@@ -613,6 +741,29 @@ export default function GwaCalculato() {
 
     try {
       setError("");
+
+      if (isGuest) {
+        const remainingRecords = records.filter(
+          (record) => String(record.id) !== selectedRecordId
+        );
+
+        saveGuestGwaRecords(guestId, remainingRecords);
+        setRecords(remainingRecords);
+
+        if (remainingRecords.length > 0) {
+          const nextRecord = remainingRecords[0];
+
+          setSelectedRecordId(String(nextRecord.id));
+          setSubjects(mapSavedSubjects(nextRecord.subjects));
+        } else {
+          setSelectedRecordId("");
+          setSubjects([]);
+        }
+
+        feedback.success("Your GWA record has been deleted.");
+        return;
+      }
+
       feedback.loading("Deleting your semester record...");
 
       await deleteGwaRecord(selectedRecordId);
@@ -663,6 +814,7 @@ export default function GwaCalculato() {
       setPreviewSubjects([]);
       setSemester("");
     }
+
     if (entryScreen === "upload") setUploadError("");
     else setManualError("");
   }
@@ -689,6 +841,7 @@ export default function GwaCalculato() {
           : subject
       )
     );
+
     setUploadCalculatedGwa(null);
     setUploadError("");
   }
@@ -830,8 +983,11 @@ export default function GwaCalculato() {
             <header className="gwa-workflow-header">
               <div>
                 <h2 id="gwa-workflow-title">Add your grades</h2>
-                <p>Choose how you would like to enter your semester grades.</p>
+                <p>
+                  Choose how you would like to enter your semester grades.
+                </p>
               </div>
+
               <button
                 type="button"
                 aria-label="Close"
@@ -852,14 +1008,19 @@ export default function GwaCalculato() {
                     <path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" />
                   </svg>
                 </span>
+
                 <span className="gwa-workflow-copy">
                   <strong>Upload Grade Sheet</strong>
                   <small>
-                    Upload a grade sheet or picture and automatically extract
-                    your subjects, units, and grades.
+                    {isGuest
+                      ? "Register an account first to upload and automatically extract your grades."
+                      : "Upload a grade sheet or picture and automatically extract your subjects, units, and grades."}
                   </small>
                 </span>
-                <span className="gwa-workflow-arrow" aria-hidden="true">›</span>
+
+                <span className="gwa-workflow-arrow" aria-hidden="true">
+                  ›
+                </span>
               </button>
 
               <button
@@ -873,6 +1034,7 @@ export default function GwaCalculato() {
                     <path d="m14.8 6.7 3 3" />
                   </svg>
                 </span>
+
                 <span className="gwa-workflow-copy">
                   <strong>Enter Grades Manually</strong>
                   <small>
@@ -880,7 +1042,10 @@ export default function GwaCalculato() {
                     calculate your GWA.
                   </small>
                 </span>
-                <span className="gwa-workflow-arrow" aria-hidden="true">›</span>
+
+                <span className="gwa-workflow-arrow" aria-hidden="true">
+                  ›
+                </span>
               </button>
             </div>
           </section>
@@ -912,6 +1077,7 @@ export default function GwaCalculato() {
                     ? "Upload Grade Sheet"
                     : "Enter Grades Manually"}
                 </h2>
+
                 <p>
                   {entryScreen === "upload"
                     ? "Upload and review extracted grades before saving."
@@ -961,7 +1127,7 @@ export default function GwaCalculato() {
                     accept=".csv,.pdf,.docx,.txt,.jpg,.jpeg,.png,.webp"
                     aria-label="Upload a grade file or picture"
                     aria-describedby="gwa-upload-help"
-                    disabled={importingGrades || saving}
+                    disabled={importingGrades || saving || isGuest}
                     onChange={handleGradeFileChange}
                   />
                 </label>
@@ -1082,16 +1248,15 @@ export default function GwaCalculato() {
             {(entryScreen === "upload"
               ? uploadCalculatedGwa
               : calculatedGwa) !== null && (
-              <div
-                className="gwa-calculator-result"
-                role="status"
-              >
+              <div className="gwa-calculator-result" role="status">
                 <span>Grade Weighted Average:</span>
+
                 <strong>
                   {(entryScreen === "upload"
                     ? uploadCalculatedGwa
                     : calculatedGwa).toFixed(2)}
                 </strong>
+
                 <small>
                   {(entryScreen === "upload"
                     ? uploadCalculatedGwa

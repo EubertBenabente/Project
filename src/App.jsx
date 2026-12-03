@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import ResetPassword from "./pages/ResetPassword";
@@ -8,8 +9,8 @@ import Homepage from "./pages/Homepage";
 import LoadingPage from "./pages/LoadingPage";
 import Setup from "./pages/Setup";
 import Settings from "./pages/settings";
-import { testConnection, getUserProfile } from "./services/api";
-import "./styles/backend-status.css";
+
+import { getUserProfile } from "./services/api";
 
 function getStoredUser() {
   try {
@@ -20,27 +21,22 @@ function getStoredUser() {
   }
 }
 
-function getUserStorageKey(userId, key) {
-  return `skwela_${userId}_${key}`;
+function hasStoredUser() {
+  return Boolean(getStoredUser()?.id);
 }
 
-function hasStoredUser() {
-  const user = getStoredUser();
-  return Boolean(user?.id);
+function hasGuestSession() {
+  return localStorage.getItem("skwela_guest_session") === "true";
 }
 
 function hasCompletedSetup() {
   const user = getStoredUser();
 
-  if (!user?.id) {
-    return false;
-  }
+  if (!user?.id) return false;
 
   try {
     const setup = JSON.parse(
-      localStorage.getItem(
-        getUserStorageKey(user.id, "setup")
-      ) || "{}"
+      localStorage.getItem(`skwela_${user.id}_setup`) || "{}"
     );
 
     return setup.setupComplete === true;
@@ -49,22 +45,33 @@ function hasCompletedSetup() {
   }
 }
 
-function getStartupPath() {
-  return hasStoredUser() || hasCompletedSetup()
-    ? "/homepage"
-    : "/setup";
+function hasCompletedGuestSetup() {
+  try {
+    const setup = JSON.parse(
+      localStorage.getItem("skwela_setup_guest") || "{}"
+    );
+
+    return setup.setupComplete === true;
+  } catch {
+    return false;
+  }
 }
 
-function PrivateRoute({ children }) {
-  return hasStoredUser() || hasCompletedSetup()
+function hasValidAppSession() {
+  return (
+    hasStoredUser() ||
+    (hasGuestSession() && hasCompletedGuestSetup())
+  );
+}
+
+function getStartupPath() {
+  return hasValidAppSession() ? "/homepage" : "/setup";
+}
+
+function AppAccessRoute({ children }) {
+  return hasValidAppSession()
     ? children
     : <Navigate to="/setup" replace />;
-}
-
-function GuestRoute({ children }) {
-  return hasStoredUser()
-    ? <Navigate to="/homepage" replace />
-    : children;
 }
 
 function AuthEntryRoute({ children }) {
@@ -72,40 +79,20 @@ function AuthEntryRoute({ children }) {
 
   return location.state?.authEntry === true
     ? children
-    : <Navigate to="/setup" replace />;
+    : <Navigate to="/" replace />;
 }
 
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
-  const [backendStatus, setBackendStatus] = useState("checking");
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      sessionStorage.removeItem("skwela_logout_transition");
       setIsLoading(false);
-    }, 4000);
+    }, 2000);
 
     return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    testConnection()
-      .then(() => {
-        if (isMounted) {
-          setBackendStatus("connected");
-        }
-      })
-      .catch(() => {
-        if (isMounted) {
-          setBackendStatus("unavailable");
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
 
   useEffect(() => {
@@ -116,7 +103,11 @@ export default function App() {
 
       if (!token) {
         localStorage.removeItem("skwela_user");
-        setIsAuthChecking(false);
+
+        if (isMounted) {
+          setIsAuthChecking(false);
+        }
+
         return;
       }
 
@@ -128,6 +119,8 @@ export default function App() {
             "skwela_user",
             JSON.stringify(data.user)
           );
+
+          localStorage.removeItem("skwela_guest_session");
         }
       } catch (error) {
         if (
@@ -155,20 +148,24 @@ export default function App() {
     const user = getStoredUser();
     let theme = "light";
 
-    if (user?.id) {
-      try {
-        const setup = JSON.parse(
-          localStorage.getItem(
-            getUserStorageKey(user.id, "setup")
-          ) || "{}"
-        );
+    try {
+      let setup = {};
 
-        if (setup?.theme === "Dark") {
-          theme = "dark";
-        }
-      } catch {
-        // Use the default light theme if settings are invalid.
+      if (user?.id) {
+        setup = JSON.parse(
+          localStorage.getItem(`skwela_${user.id}_setup`) || "{}"
+        );
+      } else if (hasGuestSession()) {
+        setup = JSON.parse(
+          localStorage.getItem("skwela_setup_guest") || "{}"
+        );
       }
+
+      if (setup.theme === "Dark") {
+        theme = "dark";
+      }
+    } catch {
+      theme = "light";
     }
 
     document.documentElement.dataset.theme = theme;
@@ -179,85 +176,76 @@ export default function App() {
   }
 
   return (
-    <>
-      <div
-        className={`backend-status backend-status--${backendStatus}`}
-        role={backendStatus === "unavailable" ? "alert" : "status"}
-        aria-live="polite"
-      >
-        {backendStatus === "checking" && "Connecting to backend..."}
-        {backendStatus === "connected" && "Backend API connected"}
-        {backendStatus === "unavailable" && "Backend API unavailable"}
-      </div>
+    <Routes>
+      <Route
+        path="/"
+        element={<Navigate to={getStartupPath()} replace />}
+      />
 
-      <Routes>
-        <Route
-          path="/"
-          element={<Navigate to={getStartupPath()} replace />}
-        />
+      <Route
+        path="/setup"
+        element={
+          hasValidAppSession()
+            ? <Navigate to="/homepage" replace />
+            : <Setup />
+        }
+      />
 
-        <Route path="/setup" element={<Setup />} />
+      <Route
+        path="/signup"
+        element={
+          <AuthEntryRoute>
+            <Register />
+          </AuthEntryRoute>
+        }
+      />
 
-        <Route
-          path="/signup"
-          element={
-            <AuthEntryRoute>
-              <Register />
-            </AuthEntryRoute>
-          }
-        />
+      <Route
+        path="/register"
+        element={<Navigate to="/signup" replace />}
+      />
 
-        <Route
-          path="/register"
-          element={<Navigate to="/signup" replace />}
-        />
+      <Route
+        path="/login"
+        element={
+          <AuthEntryRoute>
+            <Login />
+          </AuthEntryRoute>
+        }
+      />
 
-        <Route
-          path="/login"
-          element={
-            <AuthEntryRoute>
-              <Login />
-            </AuthEntryRoute>
-          }
-        />
+      <Route
+        path="/reset-password"
+        element={<ResetPassword />}
+      />
 
-        <Route
-          path="/reset-password"
-          element={
-            <GuestRoute>
-              <ResetPassword />
-            </GuestRoute>
-          }
-        />
+      <Route
+        path="/homepage"
+        element={
+          <AppAccessRoute>
+            <Homepage />
+          </AppAccessRoute>
+        }
+      />
 
-        <Route
-          path="/homepage"
-          element={
-            <PrivateRoute>
-              <Homepage />
-            </PrivateRoute>
-          }
-        />
+      <Route
+        path="/settings"
+        element={
+          <AppAccessRoute>
+            <Settings />
+          </AppAccessRoute>
+        }
+      />
 
-        <Route
-          path="/settings"
-          element={
-            <PrivateRoute>
-              <Settings />
-            </PrivateRoute>
-          }
-        />
+      <Route
+        path="/dashboard"
+        element={<Navigate to="/homepage" replace />}
+      />
 
-        <Route
-          path="/dashboard"
-          element={<Navigate to="/homepage" replace />}
-        />
-
-        <Route
-          path="*"
-          element={<Navigate to="/" replace />}
-        />
-      </Routes>
-    </>
+      <Route
+        path="*"
+        element={<Navigate to="/" replace />}
+      />
+    </Routes>
   );
 }

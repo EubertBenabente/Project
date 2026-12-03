@@ -25,6 +25,7 @@ function getStoredUser() {
   try {
     return JSON.parse(localStorage.getItem("skwela_user") || "null");
   } catch {
+    localStorage.removeItem("skwela_user");
     return null;
   }
 }
@@ -35,6 +36,17 @@ function getSetupStorageKey() {
   return user?.id
     ? `skwela_${user.id}_setup`
     : "skwela_setup_guest";
+}
+
+function getOrCreateGuestId() {
+  let guestId = localStorage.getItem("skwela_guest_id");
+
+  if (!guestId) {
+    guestId = `guest-${window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+    localStorage.setItem("skwela_guest_id", guestId);
+  }
+
+  return guestId;
 }
 
 export default function Setup() {
@@ -94,6 +106,9 @@ export default function Setup() {
 
   function finishSetup() {
     try {
+      const user = getStoredUser();
+      const isRegisteredUser = Boolean(user?.id);
+
       const setupData = {
         name: name.trim(),
         setupComplete: true,
@@ -111,10 +126,25 @@ export default function Setup() {
         widgets,
       };
 
+      const storageKey = getSetupStorageKey();
+
       localStorage.setItem(
-        getSetupStorageKey(),
+        storageKey,
         JSON.stringify(setupData)
       );
+
+      if (!isRegisteredUser) {
+        getOrCreateGuestId();
+
+        localStorage.setItem("skwela_guest_session", "true");
+        localStorage.setItem(
+          "skwela_setup_guest",
+          JSON.stringify(setupData)
+        );
+
+        localStorage.removeItem("skwela_user");
+        localStorage.removeItem("skwela_token");
+      }
 
       document.documentElement.dataset.theme = theme.toLowerCase();
 

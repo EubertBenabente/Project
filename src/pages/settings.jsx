@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import owlLogo from "../assets/owl-logo.png";
 import { getUserProfile } from "../services/api";
+import { beginLogoutTransition } from "../services/auth";
 import "../styles/settings.css";
 import { useFeedback } from "../components/feedback-context.js";
 
@@ -32,10 +33,34 @@ function readObject(key, userId) {
 
 function readUser() {
   try {
-    return JSON.parse(localStorage.getItem("skwela_user"));
+    return JSON.parse(localStorage.getItem("skwela_user") || "null");
   } catch {
     return null;
   }
+}
+
+function readGuestSetup() {
+  try {
+    return JSON.parse(
+      localStorage.getItem("skwela_setup_guest") || "{}"
+    );
+  } catch {
+    return {};
+  }
+}
+
+function getGuestId() {
+  let guestId = localStorage.getItem("skwela_guest_id");
+
+  if (!guestId) {
+    guestId = `guest-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2)}`;
+
+    localStorage.setItem("skwela_guest_id", guestId);
+  }
+
+  return guestId;
 }
 
 function SettingsIcon({ type }) {
@@ -78,6 +103,7 @@ export default function Settings() {
 
   const [user, setUser] = useState(readUser);
   const [userId, setUserId] = useState(null);
+  const [isGuest, setIsGuest] = useState(false);
   const [accountLoading, setAccountLoading] = useState(true);
 
   const [preferences, setPreferences] = useState({});
@@ -100,16 +126,16 @@ export default function Settings() {
     user?.fullName?.trim() ||
     preferences.name?.trim() ||
     user?.name?.trim() ||
-    "";
+    "Guest User";
 
-  const initials = displayName
-    ? displayName
+  const initials = isGuest
+    ? "G"
+    : displayName
         .split(/\s+/)
         .map((part) => part[0])
         .join("")
         .slice(0, 2)
-        .toUpperCase()
-    : "?";
+        .toUpperCase();
 
   useEffect(() => {
     let isMounted = true;
@@ -118,13 +144,30 @@ export default function Settings() {
       const token = localStorage.getItem("skwela_token");
 
       if (!token) {
-        if (isMounted) {
-          setUser(null);
-          setUserId(null);
-          setPreferences({});
-          setAttendanceEnabled(true);
-          setAccountLoading(false);
+        const guestActive =
+          localStorage.getItem("skwela_guest_session") === "true";
+
+        if (!guestActive) {
+          navigate("/setup", { replace: true });
+          return;
         }
+
+        const guestId = getGuestId();
+        const guestSetup = readGuestSetup();
+
+        if (!isMounted) return;
+
+        setUser(null);
+        setUserId(guestId);
+        setIsGuest(true);
+        setPreferences(guestSetup);
+
+        const savedAttendance = localStorage.getItem(
+          getUserStorageKey(guestId, "attendance_streak_enabled")
+        );
+
+        setAttendanceEnabled(savedAttendance !== "false");
+        setAccountLoading(false);
         return;
       }
 
@@ -141,6 +184,7 @@ export default function Settings() {
 
         setUser(data.user);
         setUserId(accountId);
+        setIsGuest(false);
 
         localStorage.setItem("skwela_user", JSON.stringify(data.user));
 
@@ -159,9 +203,20 @@ export default function Settings() {
         if (error.status === 401 || error.status === 403) {
           localStorage.removeItem("skwela_user");
           localStorage.removeItem("skwela_token");
+
           setUser(null);
           setUserId(null);
-          setPreferences({});
+
+          if (
+            localStorage.getItem("skwela_guest_session") === "true"
+          ) {
+            setIsGuest(true);
+            setUserId(getGuestId());
+            setPreferences(readGuestSetup());
+            setAccountLoading(false);
+            return;
+          }
+
           navigate("/login", {
             replace: true,
             state: { authEntry: true },
@@ -191,15 +246,16 @@ export default function Settings() {
 
   function savePreferences(next) {
     if (!userId) {
-      feedback.error("Please sign in to save your preferences.");
+      feedback.error("Your account could not be identified.");
       return;
     }
 
     try {
-      localStorage.setItem(
-        getUserStorageKey(userId, "setup"),
-        JSON.stringify(next)
-      );
+      const storageKey = isGuest
+        ? "skwela_setup_guest"
+        : getUserStorageKey(userId, "setup");
+
+      localStorage.setItem(storageKey, JSON.stringify(next));
 
       setPreferences(next);
     } catch (error) {
@@ -284,21 +340,17 @@ export default function Settings() {
 
   async function signOut() {
     const confirmed = await feedback.confirm({
-      title: "Sign out?",
-      message: "You can sign back in any time to access your account.",
-      confirmLabel: "Sign out",
+      title: isGuest ? "Exit guest account?" : "Sign out?",
+      message: isGuest
+        ? "Your guest data will remain saved on this device. You can return to guest mode later."
+        : "You can sign back in any time to access your account.",
+      confirmLabel: isGuest ? "Exit guest mode" : "Sign out",
     });
 
     if (!confirmed) return;
 
     try {
-      localStorage.removeItem("skwela_user");
-      localStorage.removeItem("skwela_token");
-
-      navigate("/login", {
-        replace: true,
-        state: { authEntry: true },
-      });
+      beginLogoutTransition();
     } catch (error) {
       feedback.error(error.message || "Could not sign out. Please try again.");
     }
@@ -345,31 +397,34 @@ export default function Settings() {
           </div>
 
           <strong>
-            {user
-              ? `Welcome, ${displayName || "Student"}`
-              : "You're browsing as a guest"}
+            {isGuest
+              ? "Guest Account"
+              : `Welcome, ${displayName}`}
             <span aria-hidden="true"> ✓</span>
           </strong>
 
           <p>
-            {user
-              ? user.email || "Your account is signed in."
-              : "Sign in to sync your data."}
+            {isGuest
+              ? "Your data is saved locally on this device."
+              : user?.email || "Your account is signed in."}
           </p>
 
-          <button
-            type="button"
-            onClick={
-              user
-                ? signOut
-                : () =>
-                    navigate("/login", {
-                      state: { authEntry: true },
-                    })
-            }
-          >
-            {user ? "Sign out" : "Sign in"}
+          <button type="button" onClick={signOut}>
+            {isGuest ? "Exit Guest Mode" : "Sign out"}
           </button>
+
+          {isGuest && (
+            <button
+              type="button"
+              onClick={() =>
+                navigate("/login", {
+                  state: { authEntry: true },
+                })
+              }
+            >
+              Sign in to an account
+            </button>
+          )}
         </section>
 
         <section className="settings-section" aria-labelledby="settings-features-title">

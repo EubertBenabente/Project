@@ -13,6 +13,17 @@ const END_HOUR = 17;
 const GRID_DURATION = (END_HOUR - START_HOUR) * 60;
 const COLORS = ["blue", "green", "purple", "yellow", "red"];
 
+function getOrCreateGuestId() {
+  let guestId = localStorage.getItem("skwela_guest_id");
+
+  if (!guestId) {
+    guestId = `guest-${window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+    localStorage.setItem("skwela_guest_id", guestId);
+  }
+
+  return guestId;
+}
+
 function getScheduleStorageKey(userId) {
   if (userId === null || userId === undefined || userId === "") {
     throw new Error("User account has not been identified.");
@@ -21,7 +32,6 @@ function getScheduleStorageKey(userId) {
   return `skwela_${String(userId)}_${SCHEDULE_STORAGE_KEY}`;
 }
 
-// Return an empty schedule when the account has no saved classes.
 function readClasses(userId) {
   try {
     const saved = JSON.parse(
@@ -228,10 +238,10 @@ function Schedule() {
   const feedback = useFeedback();
 
   const [userId, setUserId] = useState(null);
+  const [isGuest, setIsGuest] = useState(false);
   const [accountLoading, setAccountLoading] = useState(true);
   const [accountError, setAccountError] = useState("");
 
-  // Start with an empty schedule.
   const [classes, setClasses] = useState([]);
 
   const [view, setView] = useState("weekly");
@@ -266,7 +276,7 @@ function Schedule() {
     };
   }, []);
 
-  // Load the authenticated account and its personal schedule.
+  // Load the guest schedule locally or the registered account schedule.
   useEffect(() => {
     let cancelled = false;
 
@@ -274,6 +284,24 @@ function Schedule() {
       try {
         setAccountLoading(true);
         setAccountError("");
+
+        const guestSession =
+          localStorage.getItem("skwela_guest_session") === "true" &&
+          !localStorage.getItem("skwela_token");
+
+        if (guestSession) {
+          const guestId = getOrCreateGuestId();
+
+          if (cancelled) return;
+
+          setIsGuest(true);
+          setUserId(guestId);
+          setClasses(readClasses(guestId));
+
+          return;
+        }
+
+        setIsGuest(false);
 
         const response = await apiRequest("/api/User/profile");
         const accountId = response?.user?.id;
@@ -378,7 +406,7 @@ function Schedule() {
     userId,
   ]);
 
-  // Save classes under the authenticated user's storage key.
+  // Save classes using the current account's separate storage key.
   function persist(nextClasses) {
     if (!userId || accountLoading) {
       feedback.error("Your account is still loading. Please try again.");
@@ -394,7 +422,11 @@ function Schedule() {
       setError("");
       setDialog(null);
 
-      feedback.success("Your schedule has been saved.");
+      feedback.success(
+        isGuest
+          ? "Your guest schedule has been saved."
+          : "Your schedule has been saved."
+      );
     } catch (storageError) {
       console.error("Could not save the schedule.", storageError);
 
@@ -761,6 +793,12 @@ function Schedule() {
         className="schedule-board"
         aria-label={`${view} class schedule`}
       >
+        {isGuest && (
+          <p className="schedule-edit-hint">
+            Guest mode: You can add and edit classes manually. Your schedule is saved on this device.
+          </p>
+        )}
+
         {editMode && view === "weekly" && (
           <p className="schedule-edit-hint">
             Editing is on. Select an empty time slot to add a class.

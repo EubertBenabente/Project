@@ -581,7 +581,7 @@
 .home-quick-actions {
   position: fixed;
   right: 36px;
-  bottom: 100px;
+  bottom: 108px;
   display: grid;
   gap: 8px;
   z-index: 40;
@@ -649,7 +649,7 @@
 .home-floating-add {
   position: fixed;
   right: 36px;
-  bottom: 36px;
+  bottom: 44px;
   width: 52px;
   height: 52px;
   display: flex;
@@ -965,11 +965,11 @@
   }
   .home-quick-actions {
     right: 24px;
-    bottom: 88px;
+    bottom: 100px;
   }
   .home-floating-add {
     right: 24px;
-    bottom: 80px;
+    bottom: 92px;
     width: 52px;
     height: 52px;
     font-size: 28px;
@@ -1329,8 +1329,8 @@
     font-size: 12px;
     font-weight: 650;
   }
-  .home-page.home-mode .home-floating-add { right: 24px; bottom: 80px; width: 52px; height: 52px; font-size: 28px; }
-  .home-page.home-mode .home-quick-actions { right: 23px; bottom: 148px; }
+  .home-page.home-mode .home-floating-add { right: 24px; bottom: 92px; width: 52px; height: 52px; font-size: 28px; }
+  .home-page.home-mode .home-quick-actions { right: 23px; bottom: 160px; }
 }
 
 @media (min-width: 601px) {

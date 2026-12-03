@@ -18,11 +18,66 @@
   min-width: 0;
   min-height: calc(100svh - var(--app-page-header-height));
   display: grid;
-  place-items: center;
+  align-content: start;
+  justify-items: center;
   margin: -28px -36px;
+  padding: 28px 16px 96px;
   background: var(--page-bg);
   color: #1d3547;
   font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+.gwa-history-bar {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 230px) auto;
+  align-items: center;
+  gap: 10px;
+  width: min(560px, calc(100% - 32px));
+  margin: 0 0 18px;
+  color: #18334a;
+  font-size: 14px;
+}
+
+.gwa-history-bar label {
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.gwa-history-bar select {
+  min-width: 0;
+  height: 36px;
+  border: 1px solid #d6dee6;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 10px;
+  color: #18334a;
+  font: inherit;
+  font-size: 12px;
+}
+
+.gwa-history-bar button {
+  height: 36px;
+  border: 1px solid #d7dee6;
+  border-radius: 7px;
+  background: #fff;
+  padding: 0 12px;
+  color: #1d3547;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.gwa-history-bar button:hover:not(:disabled) {
+  border-color: #c34c48;
+  background: #fff5f4;
+  color: #b72e29;
+}
+
+.gwa-history-bar button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .gwa-empty {
@@ -78,7 +133,7 @@
 .gwa-floating-add {
   position: fixed;
   right: 36px;
-  bottom: 36px;
+  bottom: 44px;
   z-index: 40;
   display: flex;
   width: 52px;
@@ -87,16 +142,16 @@
   justify-content: center;
   border: 0;
   border-radius: 50%;
-  background: linear-gradient(145deg, #1689e5, #0869c3);
+  background: linear-gradient(145deg, #8b5cf6, #6d28d9);
   color: #fff;
   font-size: 28px;
   line-height: 1;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(8,120,209,0.3);
+  box-shadow: 0 6px 18px rgba(109,40,217,0.3);
   transition: background 0.15s, transform 0.15s;
 }
 
-.gwa-floating-add:hover { background: linear-gradient(145deg, #2c9af0, #0871cb); transform: scale(1.07); }
+.gwa-floating-add:hover { background: linear-gradient(145deg, #9f7aea, #7c3aed); transform: scale(1.07); }
 
 .gwa-subjects {
   align-self: start;
@@ -710,11 +765,22 @@
   .gwa-page {
     min-height: calc(100svh - var(--app-page-header-height) - 80px);
     margin: -16px -16px 0;
-    padding: 16px 0;
+    padding: 16px 0 96px;
+  }
+  .gwa-history-bar {
+    grid-template-columns: 1fr auto;
+    width: calc(100% - 32px);
+    gap: 8px;
+  }
+  .gwa-history-bar label {
+    grid-column: 1 / -1;
+  }
+  .gwa-history-bar select {
+    width: 100%;
   }
   .gwa-floating-add {
-    right: max(16px, env(safe-area-inset-right));
-    bottom: calc(80px + env(safe-area-inset-bottom));
+    right: max(24px, env(safe-area-inset-right));
+    bottom: calc(92px + env(safe-area-inset-bottom));
     width: 52px;
     height: 52px;
     font-size: 28px;

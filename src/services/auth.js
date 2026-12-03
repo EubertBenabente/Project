@@ -68,6 +68,14 @@ export function logoutAccount() {
   localStorage.removeItem(TOKEN_KEY)
 }
 
+export function beginLogoutTransition() {
+  sessionStorage.setItem("skwela_logout_transition", "true")
+  localStorage.removeItem(SESSION_KEY)
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem("skwela_guest_session")
+  window.location.replace("/setup")
+}
+
 export async function changeAccountPassword() {
   throw new Error('Password changing is not yet connected to the backend.')
 }
