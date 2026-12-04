@@ -95,6 +95,40 @@
   overflow-wrap: anywhere;
 }
 
+.feedback-modal-progress {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.feedback-modal-progress-heading {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-secondary, #71859a);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.feedback-modal-progress-heading span:last-child {
+  color: var(--feedback-tone);
+  font-variant-numeric: tabular-nums;
+}
+
+.feedback-modal-progress-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--feedback-tone-soft);
+}
+
+.feedback-modal-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--feedback-tone);
+  transition: width 180ms ease-out;
+}
+
 .feedback-modal-actions {
   grid-column: 2;
   display: flex;
@@ -192,5 +226,9 @@
 
   .feedback-modal-spinner {
     animation-duration: 1400ms;
+  }
+
+  .feedback-modal-progress-track span {
+    transition: none;
   }
 }

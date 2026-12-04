@@ -471,12 +471,20 @@
   padding: 10px 12px;
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
 }
 
 .study-create-option:hover {
   border-color: #9ed1ff;
   background: #f8fbff;
+  box-shadow: 0 6px 16px rgba(27, 86, 132, 0.1);
+  transform: translateY(-1px);
 }
+.study-create-option:active { transform: scale(0.99); }
 
 .study-create-icon {
   display: grid;
@@ -1089,6 +1097,9 @@
 
 .study-generate-dialog {
   width: min(420px, calc(100% - 36px));
+  max-height: calc(100svh - 36px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 16px;
   background: #fff;
   padding: 14px 16px 16px;

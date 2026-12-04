@@ -2332,7 +2332,7 @@ export default function TasksEvents() {
                             onCancel={() => deleteItem(item.id)}
                           >
                             <div
-                              className="te-item-card"
+                              className="te-item-card te-item-card--interactive"
                               onClick={() => setModal({
                                 type:'detail',
                                 item
@@ -2428,7 +2428,7 @@ export default function TasksEvents() {
               return (
                 <div
                   key={r.id}
-                  className="te-item-card"
+                  className="te-item-card te-item-card--interactive"
                   style={{ cursor:'pointer' }}
                   onClick={() => openEditRepeat(r)}
                 >

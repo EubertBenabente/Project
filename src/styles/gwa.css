@@ -285,6 +285,9 @@
 
 .gwa-modal {
   width: min(440px, 100%);
+  max-height: calc(100svh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 18px;
   background: #fff;
   padding: 24px;

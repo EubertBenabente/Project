@@ -97,6 +97,21 @@
 .input { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1.5px solid #e5e4e7; font-size: 15px; color: #08060d; background: #fafafa; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; box-sizing: border-box; }
 .input::placeholder { color: #b0abb8; }
 .input:focus { border-color: var(--auth-accent); box-shadow: 0 0 0 3px var(--auth-focus-shadow); background: #fff; }
+.verification-code-inputs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(6px, 2vw, 10px);
+}
+.input.verification-code-digit {
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 10px;
+  font-size: clamp(18px, 5vw, 22px);
+  font-weight: 600;
+  text-align: center;
+}
 .passwordInput { position: relative; }
 .passwordInput .input { padding-right: 48px; }
 .passwordToggle {

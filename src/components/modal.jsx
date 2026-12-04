@@ -22,6 +22,8 @@ export function FeedbackProvider({ children }) {
   const timerRef = useRef(null);
   const confirmationRef = useRef(null);
   const confirmButtonRef = useRef(null);
+  const modalType = modal?.type;
+  const modalDismissible = modal?.dismissible;
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -51,6 +53,9 @@ export function FeedbackProvider({ children }) {
       type,
       title: options.title || TYPE_CONTENT[type]?.title || "Notice",
       message: options.message || "",
+      progress: Number.isFinite(options.progress)
+        ? Math.max(0, Math.min(100, Math.round(options.progress)))
+        : null,
       confirmLabel: options.confirmLabel || "Continue",
       cancelLabel: options.cancelLabel || "Cancel",
       danger: Boolean(options.danger),
@@ -87,6 +92,20 @@ export function FeedbackProvider({ children }) {
     show({ ...options, type: "loading", message, duration: 0 });
   }, [show]);
 
+  const updateLoading = useCallback((message, progress) => {
+    setModal((current) => {
+      if (!current || current.type !== "loading") return current;
+
+      return {
+        ...current,
+        message: message ?? current.message,
+        progress: Number.isFinite(progress)
+          ? Math.max(0, Math.min(100, Math.round(progress)))
+          : current.progress,
+      };
+    });
+  }, []);
+
   const confirm = useCallback((options) => {
     clearTimer();
     if (confirmationRef.current) {
@@ -115,14 +134,14 @@ export function FeedbackProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (!modal) return undefined;
+    if (!modalType) return undefined;
     const previousFocus = document.activeElement;
     confirmButtonRef.current?.focus();
     document.body.classList.add("feedback-modal-open");
 
     function handleKeyDown(event) {
-      if (event.key === "Escape" && modal.dismissible) {
-        if (modal.type === "confirm") resolveConfirmation(false);
+      if (event.key === "Escape" && modalDismissible) {
+        if (modalType === "confirm") resolveConfirmation(false);
         else close();
       }
 
@@ -152,7 +171,7 @@ export function FeedbackProvider({ children }) {
         previousFocus.focus();
       }
     };
-  }, [modal, close, resolveConfirmation]);
+  }, [modalType, modalDismissible, close, resolveConfirmation]);
 
   useEffect(() => () => {
     clearTimer();
@@ -160,8 +179,8 @@ export function FeedbackProvider({ children }) {
   }, [clearTimer]);
 
   const value = useMemo(
-    () => ({ show, success, error, warning, info, loading, confirm, close }),
-    [show, success, error, warning, info, loading, confirm, close]
+    () => ({ show, success, error, warning, info, loading, updateLoading, confirm, close }),
+    [show, success, error, warning, info, loading, updateLoading, confirm, close]
   );
 
   return (
@@ -198,6 +217,24 @@ export function FeedbackProvider({ children }) {
               </span>
               <h2 id="feedback-modal-title">{modal.title}</h2>
               <p id="feedback-modal-message">{modal.message}</p>
+              {modal.type === "loading" && modal.progress !== null && (
+                <div
+                  className="feedback-modal-progress"
+                  role="progressbar"
+                  aria-label="Schedule upload progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={modal.progress}
+                >
+                  <div className="feedback-modal-progress-heading">
+                    <span>Progress</span>
+                    <span>{modal.progress}%</span>
+                  </div>
+                  <div className="feedback-modal-progress-track">
+                    <span style={{ width: `${modal.progress}%` }} />
+                  </div>
+                </div>
+              )}
             </div>
             <div className="feedback-modal-actions">
               {modal.type === "confirm" ? (

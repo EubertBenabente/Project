@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 export function ScheduleIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -56,8 +58,49 @@ const NAV_ITEMS = [
 
 export default function Navbar({ activePage, onNavigate, placement = "mobile" }) {
   const isSidebar = placement === "sidebar";
+  const activeIndex = NAV_ITEMS.findIndex(({ key }) => key === activePage);
+  const indicatorRef = useRef(null);
+  const previousActiveIndex = useRef(activeIndex);
+
+  useEffect(() => {
+    const previousIndex = previousActiveIndex.current;
+    previousActiveIndex.current = activeIndex;
+
+    const indicator = indicatorRef.current;
+    if (
+      previousIndex === activeIndex ||
+      activeIndex < 0 ||
+      !indicator ||
+      typeof indicator.animate !== "function" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const animation = indicator.animate(
+      [
+        { transform: "translate(-50%, -50%) scaleX(0.82) scaleY(1.08)" },
+        { transform: "translate(-50%, -50%) scaleX(1.24) scaleY(0.88)", offset: 0.62 },
+        { transform: "translate(-50%, -50%) scaleX(1) scaleY(1)" },
+      ],
+      { duration: 560, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+
+    return () => animation.cancel();
+  }, [activeIndex]);
+
   return (
     <nav className={isSidebar ? "home-sidebar-nav" : "home-mobile-nav"} aria-label="Main navigation">
+      {!isSidebar && activeIndex >= 0 && (
+        <span
+          ref={indicatorRef}
+          className="home-mobile-nav-indicator"
+          style={{
+            left: `calc(${10 + activeIndex * 20}% + ${8 - activeIndex * 4}px)`,
+          }}
+          aria-hidden="true"
+        />
+      )}
       {NAV_ITEMS.map(({ key, icon, label }) => (
         <button
           key={key}
@@ -65,6 +108,7 @@ export default function Navbar({ activePage, onNavigate, placement = "mobile" })
             ? `home-nav-item${activePage === key ? " active" : ""}`
             : `home-mobile-nav-item${activePage === key ? " active" : ""}`}
           type="button"
+          aria-label={label}
           aria-current={activePage === key ? "page" : undefined}
           onClick={() => onNavigate(key)}
         >

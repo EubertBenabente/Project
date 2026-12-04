@@ -409,9 +409,11 @@ export default function Settings() {
               : user?.email || "Your account is signed in."}
           </p>
 
-          <button type="button" onClick={signOut}>
-            {isGuest ? "Exit Guest Mode" : "Sign out"}
-          </button>
+          {!isGuest && (
+            <button type="button" onClick={signOut}>
+              Sign out
+            </button>
+          )}
 
           {isGuest && (
             <button

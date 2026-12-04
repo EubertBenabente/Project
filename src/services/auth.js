@@ -5,7 +5,9 @@ const SESSION_KEY = 'skwela_user'
 const TOKEN_KEY = 'skwela_token'
 
 function normalizeEmail(email) {
-  return typeof email === 'string' ? email.trim().toLowerCase() : ''
+  return typeof email === 'string'
+    ? email.trim().toLowerCase()
+    : ''
 }
 
 export async function registerAccount({ name, email, password }) {
@@ -50,6 +52,71 @@ export async function loginAccount(email, password) {
   return data.user
 }
 
+// REQUEST PASSWORD RESET CODE
+export async function requestPasswordReset(email) {
+  const normalizedEmail = normalizeEmail(email)
+
+  if (!normalizedEmail) {
+    throw new Error('Enter your email address.')
+  }
+
+  return await apiRequest('/api/Auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: normalizedEmail,
+    }),
+  })
+}
+
+// VERIFY PASSWORD RESET CODE
+export async function verifyPasswordResetCode(email, code) {
+  const normalizedEmail = normalizeEmail(email)
+  const normalizedCode = String(code || '').trim()
+
+  if (!normalizedEmail) {
+    throw new Error('Email address is required.')
+  }
+
+  if (!/^\d{6}$/.test(normalizedCode)) {
+    throw new Error('Enter the valid 6-digit verification code.')
+  }
+
+  return await apiRequest('/api/Auth/verify-reset-code', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: normalizedEmail,
+      code: normalizedCode,
+    }),
+  })
+}
+
+// RESET PASSWORD USING VERIFICATION CODE
+export async function resetPassword(email, code, newPassword) {
+  const normalizedEmail = normalizeEmail(email)
+  const normalizedCode = String(code || '').trim()
+
+  if (!normalizedEmail) {
+    throw new Error('Email address is required.')
+  }
+
+  if (!/^\d{6}$/.test(normalizedCode)) {
+    throw new Error('Enter the valid 6-digit verification code.')
+  }
+
+  if (!newPassword || newPassword.length < 8) {
+    throw new Error('Password must be at least 8 characters.')
+  }
+
+  return await apiRequest('/api/Auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: normalizedEmail,
+      code: normalizedCode,
+      newPassword,
+    }),
+  })
+}
+
 export function getCurrentUser() {
   const savedUser = localStorage.getItem(SESSION_KEY)
 
@@ -69,11 +136,11 @@ export function logoutAccount() {
 }
 
 export function beginLogoutTransition() {
-  sessionStorage.setItem("skwela_logout_transition", "true")
+  sessionStorage.setItem('skwela_logout_transition', 'true')
   localStorage.removeItem(SESSION_KEY)
   localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem("skwela_guest_session")
-  window.location.replace("/setup")
+  localStorage.removeItem('skwela_guest_session')
+  window.location.replace('/setup')
 }
 
 export async function changeAccountPassword() {

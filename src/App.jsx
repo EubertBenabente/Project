@@ -1,6 +1,12 @@
 
 import { useEffect, useState } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import {
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+  useNavigationType,
+} from "react-router-dom";
 
 import Register from "./pages/Register";
 import Login from "./pages/Login";
@@ -80,6 +86,143 @@ function AuthEntryRoute({ children }) {
   return location.state?.authEntry === true
     ? children
     : <Navigate to="/" replace />;
+}
+
+function AppRoutes() {
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const [displayLocation, setDisplayLocation] = useState(location);
+  const [transitionPhase, setTransitionPhase] = useState("enter");
+  const sameRoute =
+    location.pathname === displayLocation.pathname &&
+    location.search === displayLocation.search &&
+    location.hash === displayLocation.hash;
+  const routePath = location.pathname.replace(/\/+$/, "") || "/";
+  const isRedirectRoute =
+    routePath === "/" ||
+    routePath === "/register" ||
+    routePath === "/dashboard" ||
+    ![
+      "/setup",
+      "/signup",
+      "/login",
+      "/reset-password",
+      "/homepage",
+      "/settings",
+    ].includes(routePath) ||
+    (routePath === "/setup" && hasValidAppSession()) ||
+    (["/signup", "/login"].includes(routePath) &&
+      location.state?.authEntry !== true);
+  const isRejectedProtectedRoute =
+    (routePath === "/homepage" || routePath === "/settings") &&
+    !hasValidAppSession();
+  const shouldSkipTransition =
+    navigationType === "REPLACE" ||
+    isRedirectRoute ||
+    isRejectedProtectedRoute ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  useEffect(() => {
+    if (sameRoute) return undefined;
+
+    if (shouldSkipTransition) {
+      const timer = window.setTimeout(() => {
+        setDisplayLocation(location);
+        setTransitionPhase("enter");
+      }, 0);
+
+      return () => window.clearTimeout(timer);
+    }
+
+    const timer = window.setTimeout(() => {
+      setDisplayLocation(location);
+      setTransitionPhase("enter");
+    }, 120);
+
+    return () => window.clearTimeout(timer);
+  }, [displayLocation, location, sameRoute, shouldSkipTransition]);
+
+  const renderedPhase = shouldSkipTransition
+    ? "enter"
+    : sameRoute
+      ? transitionPhase
+      : "exit";
+
+  return (
+    <div className={`app-page-transition app-page-transition--${renderedPhase}`}>
+      <Routes location={sameRoute || shouldSkipTransition ? location : displayLocation}>
+        <Route
+          path="/"
+          element={<Navigate to={getStartupPath()} replace />}
+        />
+
+        <Route
+          path="/setup"
+          element={
+            hasValidAppSession()
+              ? <Navigate to="/homepage" replace />
+              : <Setup />
+          }
+        />
+
+        <Route
+          path="/signup"
+          element={
+            <AuthEntryRoute>
+              <Register />
+            </AuthEntryRoute>
+          }
+        />
+
+        <Route
+          path="/register"
+          element={<Navigate to="/signup" replace />}
+        />
+
+        <Route
+          path="/login"
+          element={
+            <AuthEntryRoute>
+              <Login />
+            </AuthEntryRoute>
+          }
+        />
+
+        <Route
+          path="/reset-password"
+          element={<ResetPassword />}
+        />
+
+        <Route
+          path="/homepage"
+          element={
+            <AppAccessRoute>
+              <Homepage />
+            </AppAccessRoute>
+          }
+        />
+
+        <Route
+          path="/settings"
+          element={
+            <AppAccessRoute>
+              <Settings />
+            </AppAccessRoute>
+          }
+        />
+
+        <Route
+          path="/dashboard"
+          element={<Navigate to="/homepage" replace />}
+        />
+
+        <Route
+          path="*"
+          element={<Navigate to="/" replace />}
+        />
+      </Routes>
+    </div>
+  );
 }
 
 export default function App() {
@@ -175,77 +318,5 @@ export default function App() {
     return <LoadingPage />;
   }
 
-  return (
-    <Routes>
-      <Route
-        path="/"
-        element={<Navigate to={getStartupPath()} replace />}
-      />
-
-      <Route
-        path="/setup"
-        element={
-          hasValidAppSession()
-            ? <Navigate to="/homepage" replace />
-            : <Setup />
-        }
-      />
-
-      <Route
-        path="/signup"
-        element={
-          <AuthEntryRoute>
-            <Register />
-          </AuthEntryRoute>
-        }
-      />
-
-      <Route
-        path="/register"
-        element={<Navigate to="/signup" replace />}
-      />
-
-      <Route
-        path="/login"
-        element={
-          <AuthEntryRoute>
-            <Login />
-          </AuthEntryRoute>
-        }
-      />
-
-      <Route
-        path="/reset-password"
-        element={<ResetPassword />}
-      />
-
-      <Route
-        path="/homepage"
-        element={
-          <AppAccessRoute>
-            <Homepage />
-          </AppAccessRoute>
-        }
-      />
-
-      <Route
-        path="/settings"
-        element={
-          <AppAccessRoute>
-            <Settings />
-          </AppAccessRoute>
-        }
-      />
-
-      <Route
-        path="/dashboard"
-        element={<Navigate to="/homepage" replace />}
-      />
-
-      <Route
-        path="*"
-        element={<Navigate to="/" replace />}
-      />
-    </Routes>
-  );
+  return <AppRoutes />;
 }

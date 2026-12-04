@@ -99,6 +99,10 @@ html[data-theme="dark"] .settings-dropdown button:hover {
   background: var(--surface-muted);
 }
 
+html[data-theme="dark"] .home-page.home-mode .home-note:hover {
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.26);
+}
+
 html[data-theme="dark"] .home-note-icon,
 html[data-theme="dark"] .stat-box,
 html[data-theme="dark"] .home-empty,
@@ -134,8 +138,9 @@ html[data-theme="dark"] .topbar-streak {
 }
 
 html[data-theme="dark"] .home-mobile-nav {
-  border-color: var(--border-color);
-  background: #101f33;
+  border-color: rgba(130, 157, 184, 0.28);
+  background: rgba(16, 31, 51, 0.84);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 
 html[data-theme="dark"] .home-mobile-nav-item {
@@ -146,8 +151,7 @@ html[data-theme="dark"] .home-mobile-nav-item.active {
   color: #83c4ff;
 }
 
-html[data-theme="dark"] .home-mobile-nav-item.active span {
-  border-radius: 10px;
+html[data-theme="dark"] .home-mobile-nav-indicator {
   background: #1b3856;
 }
 
@@ -241,6 +245,10 @@ html[data-theme="dark"] .gwa-calculator-modal {
   background: var(--surface);
   color: var(--text-primary);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+html[data-theme="dark"] .te-item-card--interactive:hover {
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
 }
 
 html[data-theme="dark"] .schedule-month-day-name,
@@ -479,6 +487,11 @@ html[data-theme="dark"] .te-item-delete,
 html[data-theme="dark"] .te-history-delete {
   background: #402b38;
   color: #ffabb7;
+}
+
+html[data-theme="dark"] .te-item-delete:hover,
+html[data-theme="dark"] .te-history-delete:hover {
+  background: #5a3746;
 }
 
 html[data-theme="dark"] .te-modal :where(h1, h2, h3, label, p, span),
@@ -769,11 +782,16 @@ html[data-theme] :where(
   .card,
   .te-page,
   .te-item-card,
+  .te-history-card,
+  .te-stat-card,
   .schedule-page,
+  .schedule-class-card,
   .schedule-board,
   .study-page,
+  .study-guest-card,
   .study-upload-dialog,
   .gwa-page,
+  .gwa-subject-card,
   .gwa-calculator-modal
 ) {
   font-family: var(--sans);
@@ -785,9 +803,238 @@ html[data-theme] :where(
   .home-note,
   .settings-card,
   .settings-row,
+  .setup-card,
+  .card,
+  .te-stat-card,
   .te-item-card,
+  .te-history-card,
+  .schedule-class-card,
+  .study-guest-card,
+  .gwa-subject-card,
   .gwa-subjects-panel {
-    transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  }
+}
+
+@media (hover: hover) {
+  .card:hover,
+  .setup-card:hover,
+  .home-card:hover,
+  .te-stat-card:hover,
+  .te-item-card:hover,
+  .te-history-card:hover,
+  .schedule-class-card:hover,
+  .study-guest-card:hover,
+  .settings-card:hover {
+    border-color: rgba(8, 123, 196, 0.3);
+    box-shadow: 0 12px 28px rgba(27, 65, 99, 0.16);
+  }
+
+  .gwa-subject-card:hover {
+    background-color: #f4f9ff;
+  }
+
+  html[data-theme="dark"] :is(
+    .card:hover,
+    .setup-card:hover,
+    .te-stat-card:hover,
+    .te-item-card:hover,
+    .te-history-card:hover,
+    .schedule-class-card:hover,
+    .study-guest-card:hover,
+    .settings-card:hover
+  ) {
+    border-color: rgba(114, 188, 255, 0.38);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.32);
+  }
+
+  html[data-theme="dark"] .home-page.home-mode .home-card:hover {
+    border-color: rgba(114, 188, 255, 0.38);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.32);
+  }
+
+  html[data-theme="dark"] .gwa-subject-card:hover {
+    background-color: var(--surface-muted);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card:hover,
+  .setup-card:hover,
+  .home-card:hover,
+  .te-stat-card:hover,
+  .te-item-card:hover,
+  .te-history-card:hover,
+  .schedule-class-card:hover,
+  .study-guest-card:hover,
+  .settings-card:hover {
+    transform: translateY(-2px);
+  }
+}
+
+:where(button, a[href], [role="button"]) {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease,
+    filter 150ms ease;
+}
+
+:where(button:not(:disabled), a[href], [role="button"]):active {
+  filter: brightness(0.97);
+}
+
+:where(button, a[href], [role="button"], input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent-color, #0878d1);
+  outline-offset: 3px;
+}
+
+.app-page-transition,
+.app-view-transition {
+  position: relative;
+}
+
+.app-page-transition {
+  min-height: 100svh;
+}
+
+.app-page-transition--enter,
+.app-view-transition--enter {
+  animation: skwela-route-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.app-page-transition--exit,
+.app-view-transition--exit {
+  pointer-events: none;
+  animation: skwela-route-exit 120ms ease-in both;
+}
+
+@keyframes skwela-route-enter {
+  from { opacity: 0; top: 7px; }
+  to { opacity: 1; top: 0; }
+}
+
+@keyframes skwela-route-exit {
+  from { opacity: 1; top: 0; }
+  to { opacity: 0; top: -4px; }
+}
+
+.modal-overlay,
+.schedule-import-overlay,
+.schedule-dialog-overlay,
+.te-overlay,
+.te-classroom-overlay,
+.gwa-modal-overlay,
+.study-upload-overlay {
+  animation: skwela-overlay-enter 180ms ease-out both;
+}
+
+.modal-box,
+.settings-dropdown,
+.schedule-import-sheet,
+.schedule-dialog,
+.te-classroom-dialog,
+.gwa-modal,
+.gwa-calculator-modal,
+.study-upload-dialog,
+.study-quiz-dialog,
+.study-reviewer-dialog,
+.study-generate-dialog,
+.study-reviewer-result-dialog {
+  animation: skwela-panel-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes skwela-overlay-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes skwela-panel-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-page-transition,
+  .app-view-transition {
+    top: 0;
+    animation: none;
+  }
+
+  .modal-overlay,
+  .settings-dropdown,
+  .schedule-import-overlay,
+  .schedule-import-sheet,
+  .schedule-dialog-overlay,
+  .schedule-dialog,
+  .te-overlay,
+  .te-modal,
+  .te-classroom-overlay,
+  .te-classroom-dialog,
+  .gwa-modal-overlay,
+  .gwa-modal,
+  .gwa-calculator-modal,
+  .study-upload-overlay,
+  .study-upload-dialog,
+  .study-quiz-dialog,
+  .study-reviewer-dialog,
+  .study-generate-dialog,
+  .study-reviewer-result-dialog {
+    animation: none;
+  }
+
+  .home-note,
+  .settings-row,
+  .card,
+  .setup-card,
+  .home-card,
+  .te-stat-card,
+  .te-item-card,
+  .te-history-card,
+  .schedule-class-card,
+  .study-guest-card,
+  .gwa-subject-card,
+  .settings-card,
+  .te-item-card--interactive,
+  .study-create-option,
+  .gwa-workflow-option {
+    transition: none;
+  }
+
+  html[data-theme] :is(
+    .card:hover,
+    .setup-card:hover,
+    .home-card:hover,
+    .te-stat-card:hover,
+    .te-item-card:hover,
+    .te-history-card:hover,
+    .schedule-class-card:hover,
+    .study-guest-card:hover,
+    .settings-card:hover
+  ) {
+    transform: none;
+    transition: none;
+  }
+
+  .gwa-subject-card:hover {
+    transition: none;
+  }
+
+  .home-note:hover,
+  .home-note:active,
+  .te-item-card--interactive:hover,
+  .te-item-card--interactive:active,
+  .schedule-day-column.editing .schedule-class-card:hover,
+  .schedule-day-column.editing .schedule-class-card:active,
+  .study-create-option:hover,
+  .study-create-option:active,
+  .gwa-workflow-option:hover,
+  .gwa-workflow-option:active,
+  .settings-account > button:hover {
+    transform: none;
   }
 }
 

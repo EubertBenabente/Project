@@ -398,6 +398,13 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
 
 .schedule-day-column.editing .schedule-class-card {
   cursor: pointer;
+  transition: box-shadow 150ms ease, transform 150ms ease;
+}
+
+.schedule-day-column.editing .schedule-class-card:hover {
+  z-index: 2;
+  box-shadow: 0 5px 12px rgba(20, 32, 45, 0.3);
+  transform: translateY(-1px) scale(1.01);
 }
 
 .schedule-class-card strong {
@@ -548,6 +555,9 @@ body.schedule-scrollbar-hidden::-webkit-scrollbar {
   display: grid;
   gap: 14px;
   width: min(470px, 100%);
+  max-height: calc(100svh - 36px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 16px;
   background: #fff;
   padding: 23px;

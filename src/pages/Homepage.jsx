@@ -652,7 +652,7 @@ export default function Homepage() {
     }
 
     setScheduleImportLoading(true)
-    feedback.loading('Reading your schedule…')
+    feedback.loading('Uploading schedule…', { progress: 0 })
     setScheduleImportError('')
     setSchedulePreview([])
 
@@ -661,21 +661,57 @@ export default function Homepage() {
 
       formData.append('file', file)
 
-      const response = await fetch(
-        'http://localhost:5000/api/ScheduleAI/extract',
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: formData,
-        }
-      )
+      const response = await new Promise((resolve, reject) => {
+        const request = new XMLHttpRequest()
+
+        request.open('POST', 'http://localhost:5000/api/ScheduleAI/extract')
+        request.setRequestHeader('Authorization', `Bearer ${token}`)
+
+        request.upload.addEventListener('progress', event => {
+          if (!event.lengthComputable) return
+
+          feedback.updateLoading(
+            'Uploading schedule…',
+            Math.round((event.loaded / event.total) * 90)
+          )
+        })
+
+        request.upload.addEventListener('load', () => {
+          feedback.updateLoading('Analyzing schedule…', 92)
+        })
+
+        request.addEventListener('progress', event => {
+          if (!event.lengthComputable) return
+
+          feedback.updateLoading(
+            'Analyzing schedule…',
+            92 + Math.round((event.loaded / event.total) * 6)
+          )
+        })
+
+        request.addEventListener('load', () => {
+          feedback.updateLoading('Finalizing schedule…', 98)
+          resolve({
+            ok: request.status >= 200 && request.status < 300,
+            responseText: request.responseText,
+          })
+        })
+
+        request.addEventListener('error', () => {
+          reject(new Error('Could not connect to the schedule service.'))
+        })
+
+        request.addEventListener('abort', () => {
+          reject(new Error('Schedule upload was cancelled.'))
+        })
+
+        request.send(formData)
+      })
 
       let result
 
       try {
-        result = await response.json()
+        result = JSON.parse(response.responseText)
       } catch {
         throw new Error(
           'The server returned an invalid response.'
@@ -755,6 +791,7 @@ export default function Homepage() {
 
       setSchedulePreview(validSchedules)
 
+      feedback.updateLoading('Schedule ready.', 100)
       feedback.info(
         `${validSchedules.length} class${validSchedules.length === 1 ? '' : 'es'} found. Review the schedule before importing.`
       )
@@ -801,7 +838,7 @@ export default function Homepage() {
       setSchedulePreview([])
       setScheduleImportError('')
       setScheduleImportOpen(false)
-      setActiveNav('schedule')
+      navigateToPage('schedule')
 
       feedback.success('Your classes have been imported.')
     } catch (error) {
@@ -922,19 +959,51 @@ export default function Homepage() {
       ? location.state.activePage
       : 'home'
   ))
+  const [selectedNav, setSelectedNav] = useState(activeNav)
+  const [pageTransitionPhase, setPageTransitionPhase] = useState('enter')
+  const pageTransitionTimerRef = useRef(null)
+
+  useEffect(() => () => {
+    if (pageTransitionTimerRef.current !== null) {
+      window.clearTimeout(pageTransitionTimerRef.current)
+    }
+  }, [])
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
   }, [activeNav])
 
-  function handleNavigate(page) {
+  function navigateToPage(page) {
+    if (page === selectedNav) return
+
     if (page === 'home' && userId) {
       setTasks(readUserArray(userId, 'te_items'))
       setScheduleClasses(readScheduleClasses(userId))
       setScheduleTime(new Date())
     }
 
-    setActiveNav(page)
+    setSelectedNav(page)
+
+    if (pageTransitionTimerRef.current !== null) {
+      window.clearTimeout(pageTransitionTimerRef.current)
+    }
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setActiveNav(page)
+      setPageTransitionPhase('enter')
+      return
+    }
+
+    setPageTransitionPhase('exit')
+    pageTransitionTimerRef.current = window.setTimeout(() => {
+      setActiveNav(page)
+      setPageTransitionPhase('enter')
+      pageTransitionTimerRef.current = null
+    }, 120)
+  }
+
+  function handleNavigate(page) {
+    navigateToPage(page)
   }
 
   /* Dashboard calculations */
@@ -1061,7 +1130,7 @@ export default function Homepage() {
         </div>
 
         <Navbar
-          activePage={activeNav}
+          activePage={selectedNav}
           onNavigate={handleNavigate}
           placement="sidebar"
         />
@@ -1122,7 +1191,7 @@ export default function Homepage() {
                 type="button"
                 title="Open schedule"
                 aria-label="Open schedule"
-                onClick={() => setActiveNav('schedule')}
+                onClick={() => navigateToPage('schedule')}
               >
                 <ScheduleIcon />
               </button>
@@ -1180,15 +1249,18 @@ export default function Homepage() {
                     👤 &nbsp;Profile &amp; Settings
                   </button>
 
-                  <hr />
-
-                  <button
-                    className="danger"
-                    type="button"
-                    onClick={handleLogout}
-                  >
-                    🚪 &nbsp;{isGuest ? 'Exit Guest Mode' : 'Sign out'}
-                  </button>
+                  {!isGuest && (
+                    <>
+                      <hr />
+                      <button
+                        className="danger"
+                        type="button"
+                        onClick={handleLogout}
+                      >
+                        🚪 &nbsp;Sign out
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -1199,7 +1271,7 @@ export default function Homepage() {
       {/* Main Content */}
 
       <main
-        className={`home-content${['study', 'gwa'].includes(activeNav) ? ' has-themed-topbar' : ''}${activeNav === 'schedule' ? ' schedule-content' : ''}`}
+        className={`home-content app-view-transition app-view-transition--${pageTransitionPhase}${['study', 'gwa'].includes(activeNav) ? ' has-themed-topbar' : ''}${activeNav === 'schedule' ? ' schedule-content' : ''}`}
       >
         {activeNav === 'tasks' && <TasksEvents />}
 
@@ -1308,7 +1380,7 @@ export default function Homepage() {
 
                 <button
                   className="home-note"
-                  onClick={() => setActiveNav('study')}
+                  onClick={() => navigateToPage('study')}
                 >
                   <div
                     className="home-note-icon"
@@ -1671,7 +1743,7 @@ export default function Homepage() {
       </main>
 
       <Navbar
-        activePage={activeNav}
+        activePage={selectedNav}
         onNavigate={handleNavigate}
       />
 
@@ -1705,7 +1777,7 @@ export default function Homepage() {
                 className="home-quick-action"
                 onClick={() => {
                   setQuickActionsOpen(false)
-                  setActiveNav('schedule')
+                  navigateToPage('schedule')
                 }}
               >
                 <span>Edit schedule</span>
@@ -1717,7 +1789,7 @@ export default function Homepage() {
                 className="home-quick-action"
                 onClick={() => {
                   setQuickActionsOpen(false)
-                  setActiveNav('study')
+                  navigateToPage('study')
                 }}
               >
                 <span>Study note</span>
@@ -1953,7 +2025,7 @@ export default function Homepage() {
                   onClick={() => {
                     setScheduleImportOpen(false)
                     setScheduleImportError('')
-                    setActiveNav('schedule')
+                    navigateToPage('schedule')
                   }}
                 >
                   EDIT schedule manually

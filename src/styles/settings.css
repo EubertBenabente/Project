@@ -185,6 +185,7 @@ html[data-theme="dark"] {
   cursor: pointer;
   font: inherit;
   text-align: left;
+  transition: background-color 150ms ease;
 }
 
 .settings-row + .settings-row {
@@ -193,6 +194,15 @@ html[data-theme="dark"] {
 
 .settings-row:hover {
   background: #f8fafc;
+}
+
+.settings-row:active:not(.settings-streak-row) {
+  background: #f1f6fa;
+}
+
+.settings-account > button:hover {
+  background: #eaf5fd;
+  transform: translateY(-1px);
 }
 
 .settings-icon {

@@ -75,9 +75,11 @@
   font-size: 19px;
   line-height: 1;
   cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms ease;
 }
 
 .class-reminder-dismiss:hover { background: rgba(0, 0, 0, 0.08); }
+.class-reminder-dismiss:active { transform: scale(0.92); }
 
 @keyframes class-reminder-enter {
   from { opacity: 0; transform: translateY(16px) scale(0.97); }
@@ -115,5 +117,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .class-reminder-toast { animation: none; }
+  .class-reminder-toast,
+  .class-reminder-dismiss { animation: none; transition: none; }
 }

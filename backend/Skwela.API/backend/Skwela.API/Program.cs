@@ -163,10 +163,12 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization();
 
 // Register application services
+
 builder.Services.AddScoped<GoogleTokenProtectionService>();
 builder.Services.AddScoped<GoogleClassroomService>();
 builder.Services.AddScoped<GeminiScheduleService>();
 builder.Services.AddScoped<GeminiStudyService>();
+builder.Services.AddScoped<IEmailService, EmailService>();
 
 // Register Memory Cache
 builder.Services.AddMemoryCache();
