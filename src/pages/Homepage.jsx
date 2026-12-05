@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useFeedback } from '../components/feedback-context.js'
+import { API_BASE_URL } from '../services/api.js'
 import startImage from '../assets/start-transparent.png'
 import '../styles/Home.css'
 import Navbar, { ScheduleIcon } from '../components/navbar'
@@ -12,6 +13,8 @@ import TasksEvents, { AddItemModal } from './TasksEvents'
 import Study from './Study'
 import GwaCalculato from './GwaCalculato'
 import Schedule from './Schedule'
+
+console.log('Skwela API URL:', API_BASE_URL)
 
 const VERSES = [
   {
@@ -225,8 +228,6 @@ export default function Homepage() {
   const location = useLocation()
   const feedback = useFeedback()
 
-  /* Account or guest user */
-
   const [userId, setUserId] = useState(null)
   const [user, setUser] = useState(null)
   const [setup, setSetup] = useState(null)
@@ -236,8 +237,6 @@ export default function Homepage() {
 
   const [streak, setStreak] = useState(0)
   const [attendanceEnabled, setAttendanceEnabled] = useState(true)
-
-  /* Dashboard data */
 
   const [tasks, setTasks] = useState([])
   const [scheduleClasses, setScheduleClasses] = useState([])
@@ -277,10 +276,7 @@ export default function Homepage() {
       setSetup(guestSetup)
 
       setTasks(readUserArray(guestId, 'te_items'))
-
-      setScheduleClasses(
-        readScheduleClasses(guestId)
-      )
+      setScheduleClasses(readScheduleClasses(guestId))
 
       const savedStreak = localStorage.getItem(
         getUserStorageKey(guestId, 'streak')
@@ -306,29 +302,38 @@ export default function Homepage() {
         const guestSession =
           localStorage.getItem('skwela_guest_session') === 'true'
 
-        /* GUEST ACCOUNT */
-
         if (!token && guestSession) {
           await loadGuestAccount()
           return
         }
 
-        /* REGISTERED ACCOUNT */
-
         if (!token) {
           throw new Error('Please complete setup or sign in.')
         }
 
-        const response = await fetch(
-          'http://localhost:5000/api/User/profile',
-          {
-            method: 'GET',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          }
-        )
+        console.log('Loading user profile from:', API_BASE_URL)
+        console.log('Authentication token:', token ? 'Found' : 'Missing')
+
+        let response
+
+        try {
+          response = await fetch(
+            `${API_BASE_URL}/api/User/profile`,
+            {
+              method: 'GET',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+              },
+            }
+          )
+        } catch (networkError) {
+          console.error('Profile network error:', networkError)
+
+          throw new Error(
+            `Cannot connect to the Skwela backend at ${API_BASE_URL}. Check that your backend is running and your device can reach it.`
+          )
+        }
 
         let result
 
@@ -375,8 +380,6 @@ export default function Homepage() {
 
         localStorage.removeItem('skwela_guest_session')
 
-        /* Load registered user's settings */
-
         let savedSetup = null
 
         try {
@@ -394,27 +397,19 @@ export default function Homepage() {
 
         setSetup(savedSetup)
 
-        /* Load registered user's tasks */
-
         setTasks(
           readUserArray(authenticatedUserId, 'te_items')
         )
 
-        /* Load registered user's schedule */
-
         setScheduleClasses(
           readScheduleClasses(authenticatedUserId)
         )
-
-        /* Load registered user's streak */
 
         const savedStreak = localStorage.getItem(
           getUserStorageKey(authenticatedUserId, 'streak')
         )
 
         setStreak(Number(savedStreak || 0))
-
-        /* Load registered user's attendance setting */
 
         const attendanceKey = getUserStorageKey(
           authenticatedUserId,
@@ -463,8 +458,6 @@ export default function Homepage() {
     .toUpperCase()
 
   const verse = VERSES[new Date().getDay() % VERSES.length]
-
-  /* Save tasks for the current account or guest */
 
   function saveTasks(next) {
     if (!userId) {
@@ -546,7 +539,7 @@ export default function Homepage() {
       })
   }
 
-  /* Refresh current account or guest schedule */
+  /* Refresh schedule */
 
   useEffect(() => {
     if (!userId) return undefined
@@ -664,8 +657,15 @@ export default function Homepage() {
       const response = await new Promise((resolve, reject) => {
         const request = new XMLHttpRequest()
 
-        request.open('POST', 'http://localhost:5000/api/ScheduleAI/extract')
-        request.setRequestHeader('Authorization', `Bearer ${token}`)
+        request.open(
+          'POST',
+          `${API_BASE_URL}/api/ScheduleAI/extract`
+        )
+
+        request.setRequestHeader(
+          'Authorization',
+          `Bearer ${token}`
+        )
 
         request.upload.addEventListener('progress', event => {
           if (!event.lengthComputable) return
@@ -691,6 +691,7 @@ export default function Homepage() {
 
         request.addEventListener('load', () => {
           feedback.updateLoading('Finalizing schedule…', 98)
+
           resolve({
             ok: request.status >= 200 && request.status < 300,
             responseText: request.responseText,
@@ -698,7 +699,11 @@ export default function Homepage() {
         })
 
         request.addEventListener('error', () => {
-          reject(new Error('Could not connect to the schedule service.'))
+          reject(
+            new Error(
+              `Cannot connect to the schedule service at ${API_BASE_URL}. Check your backend, network, and CORS settings.`
+            )
+          )
         })
 
         request.addEventListener('abort', () => {
@@ -862,6 +867,7 @@ export default function Homepage() {
           confirmLabel: 'Continue',
         }
       )
+
       setQuickActionsOpen(false)
       return
     }
@@ -959,6 +965,7 @@ export default function Homepage() {
       ? location.state.activePage
       : 'home'
   ))
+
   const [selectedNav, setSelectedNav] = useState(activeNav)
   const [pageTransitionPhase, setPageTransitionPhase] = useState('enter')
   const pageTransitionTimerRef = useRef(null)
@@ -995,6 +1002,7 @@ export default function Homepage() {
     }
 
     setPageTransitionPhase('exit')
+
     pageTransitionTimerRef.current = window.setTimeout(() => {
       setActiveNav(page)
       setPageTransitionPhase('enter')
@@ -1116,8 +1124,6 @@ export default function Homepage() {
     <div
       className={`home-page${activeNav === 'home' ? ' home-mode' : ''}${activeNav === 'study' ? ' study-mode' : ''}${activeNav === 'gwa' ? ' gwa-mode' : ''}${activeNav === 'schedule' ? ' schedule-mode' : ''}${activeNav === 'tasks' ? ' tasks-mode' : ''}`}
     >
-      {/* Sidebar */}
-
       <aside className="home-sidebar">
         <div className="home-sidebar-brand">
           <img
@@ -1153,8 +1159,6 @@ export default function Homepage() {
           </div>
         </div>
       </aside>
-
-      {/* Top Bar */}
 
       <header
         className={`home-topbar${['home', 'study', 'gwa'].includes(activeNav) ? ' home-topbar-themed' : ''}${activeNav === 'study' ? ' study-topbar' : ''}${activeNav === 'gwa' ? ' gwa-topbar' : ''}`}
@@ -1268,8 +1272,6 @@ export default function Homepage() {
         </div>
       </header>
 
-      {/* Main Content */}
-
       <main
         className={`home-content app-view-transition app-view-transition--${pageTransitionPhase}${['study', 'gwa'].includes(activeNav) ? ' has-themed-topbar' : ''}${activeNav === 'schedule' ? ' schedule-content' : ''}`}
       >
@@ -1281,12 +1283,8 @@ export default function Homepage() {
 
         {activeNav === 'gwa' && <GwaCalculato />}
 
-        {/* Home Dashboard */}
-
         {activeNav === 'home' && (
           <>
-            {/* Hero */}
-
             <section className="home-hero">
               <div className="home-hero-brand">
                 ESKWELA TA
@@ -1343,11 +1341,7 @@ export default function Homepage() {
               </div>
             </section>
 
-            {/* Two-column grid */}
-
             <div className="home-grid">
-              {/* Left */}
-
               <div>
                 <div className="home-today">
                   <svg
@@ -1414,8 +1408,6 @@ export default function Homepage() {
                     <span>Upload PDF to convert into a Note</span>
                   </div>
                 </button>
-
-                {/* Classes card */}
 
                 <div className="home-card home-classes-card">
                   <div className="home-card-header">
@@ -1488,8 +1480,6 @@ export default function Homepage() {
                     </div>
                   )}
                 </div>
-
-                {/* Tasks card */}
 
                 <div className="home-card">
                   <div className="home-card-header">
@@ -1589,11 +1579,7 @@ export default function Homepage() {
                 </button>
               </div>
 
-              {/* Right */}
-
               <div className="home-right">
-                {/* Quick stats */}
-
                 <div className="home-card">
                   <div className="home-card-header">
                     <div className="home-card-title">
@@ -1646,8 +1632,6 @@ export default function Homepage() {
                     )}
                   </div>
                 </div>
-
-                {/* Upcoming */}
 
                 <div className="home-card">
                   <div className="home-card-header">
@@ -1715,8 +1699,6 @@ export default function Homepage() {
                     )}
                   </div>
                 </div>
-
-                {/* Verse */}
 
                 <div className="home-card">
                   <div className="home-card-header">

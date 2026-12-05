@@ -1,6 +1,13 @@
 
-const API_BASE_URL = "http://localhost:5000";
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL ||
+  "https://mws79crr-5000.asse.devtunnels.ms"
+).replace(/\/+$/, "");
 
+console.log("Backend URL:", API_BASE_URL);
+
+
+// SHARED API REQUEST
 export async function apiRequest(endpoint, options = {}) {
   const token = localStorage.getItem("skwela_token");
 
@@ -18,16 +25,26 @@ export async function apiRequest(endpoint, options = {}) {
     ...options.headers,
   };
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    });
+  } catch (error) {
+    throw new Error(
+      `Cannot connect to the Skwela backend at ${API_BASE_URL}. Check your network connection and backend server.`
+    );
+  }
 
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
     const error = new Error(
-      data?.message || "Something went wrong."
+      data?.message ||
+      data?.title ||
+      `Request failed with status ${response.status}.`
     );
 
     error.status = response.status;
@@ -58,6 +75,12 @@ export async function connectGoogleClassroom() {
 
 export async function getGoogleClassroomAssignments() {
   return await apiRequest("/api/GoogleClassroom/assignments");
+}
+
+export async function disconnectGoogleClassroom() {
+  return await apiRequest("/api/GoogleClassroom/disconnect", {
+    method: "DELETE",
+  });
 }
 
 // STUDY: GENERATE AI QUIZ
@@ -96,7 +119,6 @@ export async function getStudyFiles() {
 // STUDY: UPLOAD FILE
 export async function uploadStudyFile(file) {
   const formData = new FormData();
-
   formData.append("file", file);
 
   return await apiRequest("/api/Study/upload", {
@@ -109,16 +131,22 @@ export async function uploadStudyFile(file) {
 export async function downloadStudyFile(id) {
   const token = localStorage.getItem("skwela_token");
 
-  const response = await fetch(
-    `${API_BASE_URL}/api/Study/files/${id}/download`,
-    {
-      headers: {
-        ...(token && {
-          Authorization: `Bearer ${token}`,
-        }),
-      },
-    }
-  );
+  let response;
+
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/api/Study/files/${encodeURIComponent(id)}/download`,
+      {
+        headers: {
+          ...(token && {
+            Authorization: `Bearer ${token}`,
+          }),
+        },
+      }
+    );
+  } catch {
+    throw new Error("Could not connect to the backend to download the file.");
+  }
 
   if (!response.ok) {
     const data = await response.json().catch(() => null);
@@ -136,9 +164,12 @@ export async function downloadStudyFile(id) {
 
 // STUDY: DELETE UPLOADED FILE
 export async function deleteStudyFile(id) {
-  return await apiRequest(`/api/Study/files/${id}`, {
-    method: "DELETE",
-  });
+  return await apiRequest(
+    `/api/Study/files/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    }
+  );
 }
 
 // STUDY: GET GENERATED REVIEWERS
@@ -158,17 +189,23 @@ export async function saveStudyReviewer(reviewer) {
 export async function downloadStudyReviewerPdf(id) {
   const token = localStorage.getItem("skwela_token");
 
-  const response = await fetch(
-    `${API_BASE_URL}/api/Study/reviewers/${id}/download`,
-    {
-      method: "GET",
-      headers: {
-        ...(token && {
-          Authorization: `Bearer ${token}`,
-        }),
-      },
-    }
-  );
+  let response;
+
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/api/Study/reviewers/${encodeURIComponent(id)}/download`,
+      {
+        method: "GET",
+        headers: {
+          ...(token && {
+            Authorization: `Bearer ${token}`,
+          }),
+        },
+      }
+    );
+  } catch {
+    throw new Error("Could not connect to the backend to download the reviewer.");
+  }
 
   if (!response.ok) {
     const data = await response.json().catch(() => null);
@@ -186,9 +223,12 @@ export async function downloadStudyReviewerPdf(id) {
 
 // STUDY: DELETE GENERATED REVIEWER
 export async function deleteStudyReviewer(id) {
-  return await apiRequest(`/api/Study/reviewers/${id}`, {
-    method: "DELETE",
-  });
+  return await apiRequest(
+    `/api/Study/reviewers/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    }
+  );
 }
 
 // GWA: GET ALL SAVED RECORDS
@@ -198,7 +238,7 @@ export async function getGwaRecords() {
 
 // GWA: GET ONE SAVED RECORD
 export async function getGwaRecord(id) {
-  return await apiRequest(`/api/Gwa/${id}`);
+  return await apiRequest(`/api/Gwa/${encodeURIComponent(id)}`);
 }
 
 // GWA: SAVE A GWA RECORD
@@ -211,14 +251,7 @@ export async function saveGwaRecord(record) {
 
 // GWA: DELETE A GWA RECORD
 export async function deleteGwaRecord(id) {
-  return await apiRequest(`/api/Gwa/${id}`, {
-    method: "DELETE",
-  });
-}
-
-// GOOGLE CLASSROOM: DISCONNECT
-export async function disconnectGoogleClassroom() {
-  return await apiRequest("/api/GoogleClassroom/disconnect", {
+  return await apiRequest(`/api/Gwa/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 }

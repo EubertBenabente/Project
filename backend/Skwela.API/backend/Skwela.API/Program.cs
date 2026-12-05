@@ -24,9 +24,13 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("ReactPolicy", policy =>
     {
-        policy.WithOrigins("http://localhost:5173")
-              .AllowAnyHeader()
-              .AllowAnyMethod();
+        policy.WithOrigins(
+            "http://localhost:5173",
+            "http://localhost:5174",
+            "https://mws79crr-5173.asse.devtunnels.ms"
+        )
+        .AllowAnyHeader()
+        .AllowAnyMethod();
     });
 });
 
@@ -124,7 +128,10 @@ builder.Services.AddDbContext<SkwelaDbContext>(options =>
 );
 
 // Configure JWT Authentication
-var jwtKey = builder.Configuration["Jwt:Key"]!;
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException(
+        "JWT signing key is missing from configuration."
+    );
 
 builder.Services.AddAuthentication(options =>
 {
@@ -147,14 +154,17 @@ builder.Services.AddAuthentication(options =>
                 ),
 
             ValidateIssuer = true,
+
             ValidIssuer =
                 builder.Configuration["Jwt:Issuer"],
 
             ValidateAudience = true,
+
             ValidAudience =
                 builder.Configuration["Jwt:Audience"],
 
             ValidateLifetime = true,
+
             ClockSkew = TimeSpan.Zero
         };
 });
@@ -163,7 +173,6 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization();
 
 // Register application services
-
 builder.Services.AddScoped<GoogleTokenProtectionService>();
 builder.Services.AddScoped<GoogleClassroomService>();
 builder.Services.AddScoped<GeminiScheduleService>();
