@@ -18,6 +18,20 @@ export default function Login() {
 
   async function handleSubmit(e) {
     e.preventDefault()
+
+    const emailMissing = !form.email.trim()
+    const passwordMissing = !form.password.trim()
+    if (emailMissing || passwordMissing) {
+      feedback.warning(
+        emailMissing && passwordMissing
+          ? 'Please enter your email and password to continue.'
+          : emailMissing
+            ? 'Please enter your email address.'
+            : 'Please enter your password.'
+      )
+      return
+    }
+
     setLoading(true)
     feedback.loading('Signing you in securely…')
     try {

@@ -1,3 +1,11 @@
+.persistent-app-page {
+  display: contents;
+}
+
+.persistent-app-page[hidden] {
+  display: none !important;
+}
+
 .counter {
   font-size: 16px;
   padding: 5px 10px;

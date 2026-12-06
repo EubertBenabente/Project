@@ -5,7 +5,7 @@ import {
   Route,
   Navigate,
   useLocation,
-  useNavigationType,
+  Outlet,
 } from "react-router-dom";
 
 import Register from "./pages/Register";
@@ -15,6 +15,7 @@ import Homepage from "./pages/Homepage";
 import LoadingPage from "./pages/LoadingPage";
 import Setup from "./pages/Setup";
 import Settings from "./pages/settings";
+import PageTransition from "./components/PageTransition.jsx";
 
 import { getUserProfile } from "./services/api";
 
@@ -33,22 +34,6 @@ function hasStoredUser() {
 
 function hasGuestSession() {
   return localStorage.getItem("skwela_guest_session") === "true";
-}
-
-function hasCompletedSetup() {
-  const user = getStoredUser();
-
-  if (!user?.id) return false;
-
-  try {
-    const setup = JSON.parse(
-      localStorage.getItem(`skwela_${user.id}_setup`) || "{}"
-    );
-
-    return setup.setupComplete === true;
-  } catch {
-    return false;
-  }
 }
 
 function hasCompletedGuestSetup() {
@@ -74,9 +59,9 @@ function getStartupPath() {
   return hasValidAppSession() ? "/homepage" : "/setup";
 }
 
-function AppAccessRoute({ children }) {
+function AppAccessRoute() {
   return hasValidAppSession()
-    ? children
+    ? <Outlet />
     : <Navigate to="/setup" replace />;
 }
 
@@ -88,160 +73,123 @@ function AuthEntryRoute({ children }) {
     : <Navigate to="/" replace />;
 }
 
-function AppRoutes() {
+function PersistentAppPages() {
   const location = useLocation();
-  const navigationType = useNavigationType();
-  const [displayLocation, setDisplayLocation] = useState(location);
-  const [transitionPhase, setTransitionPhase] = useState("enter");
-  const sameRoute =
-    location.pathname === displayLocation.pathname &&
-    location.search === displayLocation.search &&
-    location.hash === displayLocation.hash;
-  const routePath = location.pathname.replace(/\/+$/, "") || "/";
-  const isRedirectRoute =
-    routePath === "/" ||
-    routePath === "/register" ||
-    routePath === "/dashboard" ||
-    ![
-      "/setup",
-      "/signup",
-      "/login",
-      "/reset-password",
-      "/homepage",
-      "/settings",
-    ].includes(routePath) ||
-    (routePath === "/setup" && hasValidAppSession()) ||
-    (["/signup", "/login"].includes(routePath) &&
-      location.state?.authEntry !== true);
-  const isRejectedProtectedRoute =
-    (routePath === "/homepage" || routePath === "/settings") &&
-    !hasValidAppSession();
-  const shouldSkipTransition =
-    navigationType === "REPLACE" ||
-    isRedirectRoute ||
-    isRejectedProtectedRoute ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const currentPage =
+    location.pathname === "/settings" ? "settings" : "homepage";
+
+  const [visitedPages, setVisitedPages] = useState(
+    () => new Set([currentPage])
+  );
 
   useEffect(() => {
-    if (sameRoute) return undefined;
+    setVisitedPages((current) => {
+      if (current.has(currentPage)) return current;
 
-    if (shouldSkipTransition) {
-      const timer = window.setTimeout(() => {
-        setDisplayLocation(location);
-        setTransitionPhase("enter");
-      }, 0);
-
-      return () => window.clearTimeout(timer);
-    }
-
-    const timer = window.setTimeout(() => {
-      setDisplayLocation(location);
-      setTransitionPhase("enter");
-    }, 120);
-
-    return () => window.clearTimeout(timer);
-  }, [displayLocation, location, sameRoute, shouldSkipTransition]);
-
-  const renderedPhase = shouldSkipTransition
-    ? "enter"
-    : sameRoute
-      ? transitionPhase
-      : "exit";
+      return new Set([...current, currentPage]);
+    });
+  }, [currentPage]);
 
   return (
-    <div className={`app-page-transition app-page-transition--${renderedPhase}`}>
-      <Routes location={sameRoute || shouldSkipTransition ? location : displayLocation}>
-        <Route
-          path="/"
-          element={<Navigate to={getStartupPath()} replace />}
-        />
+    <>
+      {(visitedPages.has("homepage") || currentPage === "homepage") && (
+        <PageTransition
+          active={currentPage === "homepage"}
+          animate={false}
+          className="persistent-app-page"
+        >
+          <Homepage />
+        </PageTransition>
+      )}
 
-        <Route
-          path="/setup"
-          element={
-            hasValidAppSession()
-              ? <Navigate to="/homepage" replace />
-              : <Setup />
-          }
-        />
+      {(visitedPages.has("settings") || currentPage === "settings") && (
+        <PageTransition
+          active={currentPage === "settings"}
+          className="persistent-app-page"
+        >
+          <Settings />
+        </PageTransition>
+      )}
+    </>
+  );
+}
 
-        <Route
-          path="/signup"
-          element={
-            <AuthEntryRoute>
-              <Register />
-            </AuthEntryRoute>
-          }
-        />
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route
+        path="/"
+        element={<Navigate to={getStartupPath()} replace />}
+      />
 
-        <Route
-          path="/register"
-          element={<Navigate to="/signup" replace />}
-        />
+      <Route
+        path="/setup"
+        element={
+          hasValidAppSession()
+            ? <Navigate to="/homepage" replace />
+            : <PageTransition><Setup /></PageTransition>
+        }
+      />
 
-        <Route
-          path="/login"
-          element={
-            <AuthEntryRoute>
-              <Login />
-            </AuthEntryRoute>
-          }
-        />
+      <Route
+        path="/signup"
+        element={
+          <AuthEntryRoute>
+            <PageTransition><Register /></PageTransition>
+          </AuthEntryRoute>
+        }
+      />
 
-        <Route
-          path="/reset-password"
-          element={<ResetPassword />}
-        />
+      <Route
+        path="/register"
+        element={<Navigate to="/signup" replace />}
+      />
 
-        <Route
-          path="/homepage"
-          element={
-            <AppAccessRoute>
-              <Homepage />
-            </AppAccessRoute>
-          }
-        />
+      <Route
+        path="/login"
+        element={
+          <AuthEntryRoute>
+            <PageTransition><Login /></PageTransition>
+          </AuthEntryRoute>
+        }
+      />
 
-        <Route
-          path="/settings"
-          element={
-            <AppAccessRoute>
-              <Settings />
-            </AppAccessRoute>
-          }
-        />
+      <Route
+        path="/reset-password"
+        element={<PageTransition><ResetPassword /></PageTransition>}
+      />
 
-        <Route
-          path="/dashboard"
-          element={<Navigate to="/homepage" replace />}
-        />
+      <Route element={<AppAccessRoute />}>
+        <Route element={<PersistentAppPages />}>
+          <Route path="/homepage" element={null} />
+          <Route path="/settings" element={null} />
+        </Route>
+      </Route>
 
-        <Route
-          path="*"
-          element={<Navigate to="/" replace />}
-        />
-      </Routes>
-    </div>
+      <Route
+        path="/dashboard"
+        element={<Navigate to="/homepage" replace />}
+      />
+
+      <Route
+        path="*"
+        element={<Navigate to="/" replace />}
+      />
+    </Routes>
   );
 }
 
 export default function App() {
-  const [isLoading, setIsLoading] = useState(true);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      sessionStorage.removeItem("skwela_logout_transition");
-      setIsLoading(false);
-    }, 2000);
-
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
     let isMounted = true;
+    let timeoutId;
 
     async function verifyAuthentication() {
+      sessionStorage.removeItem("skwela_logout_transition");
+
       const token = localStorage.getItem("skwela_token");
 
       if (!token) {
@@ -254,26 +202,41 @@ export default function App() {
         return;
       }
 
+      // Prevent the application from being stuck indefinitely.
+      timeoutId = setTimeout(() => {
+        if (isMounted) {
+          setIsAuthChecking(false);
+        }
+      }, 10000);
+
       try {
         const data = await getUserProfile();
 
-        if (isMounted && data?.user?.id) {
+        if (!isMounted) return;
+
+        if (data?.user?.id) {
           localStorage.setItem(
             "skwela_user",
             JSON.stringify(data.user)
           );
 
           localStorage.removeItem("skwela_guest_session");
-        }
-      } catch (error) {
-        if (
-          isMounted &&
-          (error.status === 401 || error.status === 403)
-        ) {
+        } else {
           localStorage.removeItem("skwela_user");
           localStorage.removeItem("skwela_token");
         }
+      } catch (error) {
+        if (!isMounted) return;
+
+        if (error?.status === 401 || error?.status === 403) {
+          localStorage.removeItem("skwela_user");
+          localStorage.removeItem("skwela_token");
+        }
+
+        console.error("Authentication verification failed:", error);
       } finally {
+        clearTimeout(timeoutId);
+
         if (isMounted) {
           setIsAuthChecking(false);
         }
@@ -284,6 +247,7 @@ export default function App() {
 
     return () => {
       isMounted = false;
+      clearTimeout(timeoutId);
     };
   }, []);
 
@@ -314,7 +278,7 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
   }, [isAuthChecking]);
 
-  if (isLoading || isAuthChecking) {
+  if (isAuthChecking) {
     return <LoadingPage />;
   }
 

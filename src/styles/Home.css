@@ -1420,3 +1420,11 @@
     padding-bottom: 20px;
   }
 }
+
+.home-page-section {
+  display: contents;
+}
+
+.home-page-section[hidden] {
+  display: none !important;
+}

@@ -1,0 +1,227 @@
+.skwela-skeleton {
+  --skwela-skeleton-base: #e8edf3;
+  --skwela-skeleton-shine: rgba(255, 255, 255, 0.72);
+  --skwela-skeleton-surface: rgba(255, 255, 255, 0.72);
+  --skwela-skeleton-border: rgba(130, 150, 170, 0.14);
+}
+
+.skwela-skeleton-block {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 10px;
+  background-color: var(--skwela-skeleton-base);
+  flex: 0 0 auto;
+}
+
+.skwela-skeleton .account-skeleton,
+.skwela-skeleton .te-skel-block,
+.skwela-skeleton .study-skeleton-heading,
+.skwela-skeleton .study-skeleton-icon,
+.skwela-skeleton .study-skeleton-line,
+.skwela-skeleton .study-skeleton-menu {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--skwela-skeleton-base);
+}
+
+.skwela-skeleton .account-skeleton::after,
+.skwela-skeleton .te-skel-block::after,
+.skwela-skeleton .study-skeleton-heading::after,
+.skwela-skeleton .study-skeleton-icon::after,
+.skwela-skeleton .study-skeleton-line::after,
+.skwela-skeleton .study-skeleton-menu::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--skwela-skeleton-shine),
+    transparent
+  );
+  animation: skwela-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
+.skwela-skeleton-block::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--skwela-skeleton-shine),
+    transparent
+  );
+  animation: skwela-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
+.skwela-skeleton-panel {
+  border: 1px solid var(--skwela-skeleton-border);
+  border-radius: 16px;
+  background: var(--skwela-skeleton-surface);
+}
+
+.schedule-skeleton {
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+}
+
+.schedule-skeleton-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.schedule-skeleton-title {
+  width: min(250px, 55%);
+  height: 24px;
+}
+
+.schedule-skeleton-action {
+  width: 120px;
+  height: 40px;
+}
+
+.schedule-skeleton-week {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.schedule-skeleton-day {
+  min-height: 230px;
+  padding: 14px;
+}
+
+.schedule-skeleton-class {
+  height: 58px;
+  margin-top: 12px;
+  border-radius: 9px;
+}
+
+.gwa-skeleton {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+  max-width: 760px;
+  min-height: 260px;
+  margin: 0 auto;
+  padding: 28px;
+  align-content: start;
+}
+
+.gwa-skeleton-title {
+  width: min(220px, 55%);
+  height: 24px;
+}
+
+.gwa-skeleton-row {
+  display: grid;
+  grid-template-columns: 1.5fr 0.8fr 0.8fr 36px;
+  gap: 12px;
+  align-items: center;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--skwela-skeleton-border);
+}
+
+.gwa-skeleton-cell {
+  height: 16px;
+}
+
+.settings-skeleton {
+  display: grid;
+  gap: 18px;
+}
+
+.settings-skeleton-heading {
+  width: 180px;
+  height: 26px;
+}
+
+.settings-skeleton-back {
+  width: var(--app-header-control-size);
+  height: var(--app-header-control-size);
+  border-radius: 50%;
+}
+
+.settings-skeleton-logo {
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+}
+
+.settings-skeleton-card {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+}
+
+.settings-skeleton-line {
+  width: 68%;
+  height: 16px;
+}
+
+.settings-skeleton-line.short {
+  width: 34%;
+}
+
+@keyframes skwela-skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+html[data-theme="dark"] .skwela-skeleton,
+html.dark .skwela-skeleton,
+body.dark-mode .skwela-skeleton,
+[data-theme="dark"] .skwela-skeleton {
+  --skwela-skeleton-base: #293746;
+  --skwela-skeleton-shine: rgba(255, 255, 255, 0.08);
+  --skwela-skeleton-surface: rgba(25, 37, 51, 0.58);
+  --skwela-skeleton-border: rgba(190, 210, 230, 0.1);
+}
+
+@media (max-width: 700px) {
+  .schedule-skeleton {
+    padding: 14px;
+  }
+
+  .schedule-skeleton-week {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .schedule-skeleton-day {
+    min-height: 170px;
+  }
+
+  .gwa-skeleton {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .gwa-skeleton-row {
+    grid-template-columns: 1fr 0.7fr 0.7fr;
+  }
+
+  .gwa-skeleton-row .skwela-skeleton-block:last-child {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skwela-skeleton-block::after,
+  .skwela-skeleton .account-skeleton::after,
+  .skwela-skeleton .te-skel-block::after,
+  .skwela-skeleton .study-skeleton-heading::after,
+  .skwela-skeleton .study-skeleton-icon::after,
+  .skwela-skeleton .study-skeleton-line::after,
+  .skwela-skeleton .study-skeleton-menu::after {
+    animation: none;
+  }
+}

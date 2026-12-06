@@ -16,6 +16,100 @@ import {
 import { readStudyText } from "../utils/readStudyText.js";
 import "../styles/std.css";
 import { useFeedback } from "../components/feedback-context.js";
+import { ModalCloseButton } from "../components/ModalControls.jsx";
+import "../styles/modal-system.css";
+
+function StudyLibrarySkeleton() {
+  return (
+    <div
+      className="study-library study-library-skeleton skwela-skeleton"
+      aria-busy="true"
+      aria-live="polite"
+      aria-label="Loading your study library"
+    >
+      <style>{`
+        .study-library-skeleton {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 24px;
+        }
+
+        .study-skeleton-section {
+          min-width: 0;
+        }
+
+        .study-skeleton-heading {
+          width: 150px;
+          height: 22px;
+          margin: 0 0 18px;
+          border-radius: 7px;
+        }
+
+        .study-skeleton-row {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          min-height: 66px;
+          margin-bottom: 12px;
+          padding: 12px;
+          border: 1px solid var(--skwela-skeleton-border);
+          border-radius: 14px;
+          background: var(--skwela-skeleton-surface);
+        }
+
+        .study-skeleton-line {
+          width: min(70%, 240px);
+          height: 12px;
+        }
+
+        .study-skeleton-line.short {
+          width: 42%;
+          margin-top: 8px;
+          opacity: 0.7;
+        }
+
+        .study-skeleton-icon {
+          flex: 0 0 40px;
+          width: 40px;
+          height: 40px;
+        }
+
+        .study-skeleton-menu {
+          width: 18px;
+          height: 18px;
+          margin-left: auto;
+        }
+
+        @media (max-width: 680px) {
+          .study-library-skeleton {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 20px;
+          }
+        }
+
+      `}</style>
+
+      {["Uploaded Files", "Generated Files"].map((section) => (
+        <section className="study-library-section study-skeleton-section" key={section}>
+          <div className="study-skeleton-heading" aria-hidden="true" />
+          {[0, 1, 2].map((item) => (
+            <div className="study-skeleton-row" key={item} aria-hidden="true">
+              <span className="study-skeleton-icon" />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span className="study-skeleton-line" />
+                <span className="study-skeleton-line short" />
+              </span>
+              <span className="study-skeleton-menu" />
+            </div>
+          ))}
+        </section>
+      ))}
+
+      <span className="study-skeleton-sr-only">Loading saved study files...</span>
+      <style>{`.study-skeleton-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }`}</style>
+    </div>
+  );
+}
 
 export default function Study() {
   const feedback = useFeedback();
@@ -38,6 +132,8 @@ export default function Study() {
   const [generatedFiles, setGeneratedFiles] = useState([]);
 
   const [libraryLoading, setLibraryLoading] = useState(!isGuest);
+  const libraryMountedRef = useRef(false);
+  const libraryLoadStartedRef = useRef(false);
   const [storageError, setStorageError] = useState("");
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [deletingFileId, setDeletingFileId] = useState(null);
@@ -65,7 +161,15 @@ export default function Study() {
 
   // LOAD FILES AND REVIEWERS FROM SKWELADB
   useEffect(() => {
-    let isMounted = true;
+    libraryMountedRef.current = true;
+
+    if (libraryLoadStartedRef.current) {
+      return () => {
+        libraryMountedRef.current = false;
+      };
+    }
+
+    libraryLoadStartedRef.current = true;
 
     async function loadStudyLibrary() {
       if (isGuest) {
@@ -79,7 +183,7 @@ export default function Study() {
           getStudyReviewers(),
         ]);
 
-        if (!isMounted) return;
+        if (!libraryMountedRef.current) return;
 
         const safeFiles = Array.isArray(backendFiles)
           ? backendFiles
@@ -114,7 +218,7 @@ export default function Study() {
         setGeneratedFiles(formattedReviewers);
         setStorageError("");
       } catch (error) {
-        if (!isMounted) return;
+        if (!libraryMountedRef.current) return;
 
         console.error("Could not load study library.", error);
 
@@ -128,7 +232,7 @@ export default function Study() {
             "Study files could not be loaded. Please check your connection."
         );
       } finally {
-        if (isMounted) {
+        if (libraryMountedRef.current) {
           setLibraryLoading(false);
         }
       }
@@ -137,7 +241,7 @@ export default function Study() {
     loadStudyLibrary();
 
     return () => {
-      isMounted = false;
+      libraryMountedRef.current = false;
     };
   }, [feedback, isGuest]);
 
@@ -749,9 +853,7 @@ export default function Study() {
       )}
 
       {libraryLoading ? (
-        <div className="study-library-loading" role="status">
-          Loading saved study files...
-        </div>
+        <StudyLibrarySkeleton />
       ) : uploadedFiles.length === 0 &&
         generatedFiles.length === 0 ? (
 
@@ -956,7 +1058,7 @@ export default function Study() {
       {/* CREATE OPTIONS */}
       {uploadOpen && (
         <div
-          className="study-upload-overlay"
+          className="study-upload-overlay skwela-modal-overlay"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setUploadOpen(false);
@@ -964,19 +1066,12 @@ export default function Study() {
           }}
         >
           <section
-            className="study-upload-dialog"
+            className="study-upload-dialog skwela-modal-panel"
             role="dialog"
             aria-modal="true"
             aria-labelledby="study-dialog-title"
           >
-            <button
-              type="button"
-              className="study-create-close"
-              aria-label="Close"
-              onClick={() => setUploadOpen(false)}
-            >
-              ×
-            </button>
+            <ModalCloseButton onClick={() => setUploadOpen(false)} />
 
             <h2 id="study-dialog-title">
               What would you like to create?
@@ -995,7 +1090,7 @@ export default function Study() {
               }}
             >
               <span
-                className="study-create-icon"
+                className="study-create-icon skwela-modal-option-icon"
                 aria-hidden="true"
               >
                 <svg viewBox="0 0 24 24">
@@ -1022,7 +1117,7 @@ export default function Study() {
               }}
             >
               <span
-                className="study-create-icon green"
+                className="study-create-icon green skwela-modal-option-icon"
                 aria-hidden="true"
               >
                 <svg viewBox="0 0 24 24">
@@ -1038,6 +1133,7 @@ export default function Study() {
                 </small>
               </span>
             </button>
+
           </section>
         </div>
       )}
@@ -1045,7 +1141,7 @@ export default function Study() {
       {/* QUIZ MAKER */}
       {quizOpen && (
         <div
-          className="study-upload-overlay"
+          className="study-upload-overlay skwela-modal-overlay"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setQuizOpen(false);
@@ -1053,7 +1149,7 @@ export default function Study() {
           }}
         >
           <section
-            className="study-quiz-dialog"
+            className="study-quiz-dialog skwela-modal-panel"
             role="dialog"
             aria-modal="true"
             aria-labelledby="study-quiz-title"
@@ -1061,10 +1157,13 @@ export default function Study() {
           >
             <header className="study-quiz-header">
               <span
-                className="study-quiz-icon"
+                className="study-quiz-icon skwela-modal-option-icon"
                 aria-hidden="true"
               >
-                ✍
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="m14 5 5 5M4 20l4.3-.9L19.6 7.8a2.1 2.1 0 0 0-3-3L5.3 16.1 4 20Z" />
+                  <path d="m13.5 5.5 5 5" />
+                </svg>
               </span>
 
               <div>
@@ -1081,13 +1180,7 @@ export default function Study() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setQuizOpen(false)}
-                aria-label="Close"
-              >
-                ×
-              </button>
+              <ModalCloseButton onClick={() => setQuizOpen(false)} />
             </header>
 
             {generatedQuiz ? (
@@ -1375,6 +1468,7 @@ export default function Study() {
                 </button>
               </>
             )}
+
           </section>
         </div>
       )}
@@ -1382,7 +1476,7 @@ export default function Study() {
       {/* REVIEWER UPLOAD */}
       {reviewerOpen && (
         <div
-          className="study-upload-overlay"
+          className="study-upload-overlay skwela-modal-overlay"
           onClick={(event) => {
             if (
               event.target === event.currentTarget &&
@@ -1393,7 +1487,7 @@ export default function Study() {
           }}
         >
           <section
-            className="study-reviewer-dialog"
+            className="study-reviewer-dialog skwela-modal-panel"
             role="dialog"
             aria-modal="true"
             aria-labelledby="study-reviewer-title"
@@ -1403,14 +1497,10 @@ export default function Study() {
                 Upload document for Reviewer
               </h2>
 
-              <button
-                type="button"
-                aria-label="Close"
-                disabled={uploadingFiles}
+              <ModalCloseButton
                 onClick={() => setReviewerOpen(false)}
-              >
-                ×
-              </button>
+                disabled={uploadingFiles}
+              />
             </header>
 
             <button
@@ -1520,19 +1610,21 @@ export default function Study() {
               </p>
             )}
 
-            <button
-              type="button"
-              className="study-reviewer-next"
-              disabled={
-                files.length === 0 ||
-                files.some((file) => file.progress < 100) ||
-                uploadingFiles
-              }
-              onClick={addUploadedFiles}
-            >
-              {uploadingFiles ? "Uploading..." : "Add files"}
-              <span>→</span>
-            </button>
+            <div className="skwela-modal-actions">
+              <button
+                type="button"
+                className="study-reviewer-next"
+                disabled={
+                  files.length === 0 ||
+                  files.some((file) => file.progress < 100) ||
+                  uploadingFiles
+                }
+                onClick={addUploadedFiles}
+              >
+                {uploadingFiles ? "Uploading..." : "Add files"}
+                <span>→</span>
+              </button>
+            </div>
           </section>
         </div>
       )}
@@ -1540,7 +1632,7 @@ export default function Study() {
       {/* REVIEWER GENERATION */}
       {generateOpen && (
         <div
-          className="study-upload-overlay"
+          className="study-upload-overlay skwela-modal-overlay"
           onClick={(event) => {
             if (
               event.target === event.currentTarget &&
@@ -1551,7 +1643,7 @@ export default function Study() {
           }}
         >
           <section
-            className="study-generate-dialog"
+            className="study-generate-dialog skwela-modal-panel"
             role="dialog"
             aria-modal="true"
             aria-labelledby="study-generate-title"
@@ -1562,14 +1654,10 @@ export default function Study() {
                 Generate Reviewer
               </h2>
 
-              <button
-                type="button"
-                aria-label="Close"
-                disabled={reviewerGenerating}
+              <ModalCloseButton
                 onClick={() => setGenerateOpen(false)}
-              >
-                ×
-              </button>
+                disabled={reviewerGenerating}
+              />
             </header>
 
             <div className="study-generate-file">
@@ -1651,30 +1739,32 @@ export default function Study() {
               <small>{generateProgress}%</small>
             </div>
 
-            {activeReviewer ? (
-              <button
-                type="button"
-                className="study-generate-finish"
-                onClick={() => {
-                  setGenerateOpen(false);
-                  setActiveReviewer(null);
-                  setActiveFile(null);
-                }}
-              >
-                Done
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="study-generate-finish"
-                disabled={reviewerGenerating}
-                onClick={handleGenerateReviewer}
-              >
-                {reviewerGenerating
-                  ? "Generating..."
-                  : "Generate Reviewer"}
-              </button>
-            )}
+            <div className="skwela-modal-actions">
+              {activeReviewer ? (
+                <button
+                  type="button"
+                  className="study-generate-finish"
+                  onClick={() => {
+                    setGenerateOpen(false);
+                    setActiveReviewer(null);
+                    setActiveFile(null);
+                  }}
+                >
+                  Done
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="study-generate-finish"
+                  disabled={reviewerGenerating}
+                  onClick={handleGenerateReviewer}
+                >
+                  {reviewerGenerating
+                    ? "Generating..."
+                    : "Generate Reviewer"}
+                </button>
+              )}
+            </div>
           </section>
         </div>
       )}

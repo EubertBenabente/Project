@@ -1,8 +1,9 @@
 
-import { useState, useRef, useEffect, useLayoutEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useFeedback } from '../components/feedback-context.js'
-import { API_BASE_URL } from '../services/api.js'
+import PageTransition from '../components/PageTransition.jsx'
+import { API_BASE_URL, getUserProfile } from '../services/api.js'
 import startImage from '../assets/start-transparent.png'
 import '../styles/Home.css'
 import Navbar, { ScheduleIcon } from '../components/navbar'
@@ -219,6 +220,208 @@ function getUpcomingSchedule(classes, now) {
     .sort((first, second) => first.startsAt - second.startsAt)
 }
 
+
+function AccountLoadingSkeleton() {
+  return (
+    <div
+      className="home-page account-loading-page skwela-skeleton"
+      aria-busy="true"
+      aria-live="polite"
+      aria-label="Loading your Skwela dashboard"
+    >
+      <style>{`
+        .account-loading-page {
+          min-height: 100vh;
+          display: grid;
+          grid-template-columns: 245px minmax(0, 1fr);
+          grid-template-rows: 82px minmax(0, 1fr);
+          background: var(--home-bg, #f6f7fb);
+          color: var(--text-color, #25283a);
+        }
+        .account-skeleton {
+          position: relative;
+          overflow: hidden;
+          display: block;
+          border-radius: 10px;
+          background: var(--skwela-skeleton-base);
+        }
+        .account-skeleton-sidebar {
+          grid-column: 1;
+          grid-row: 1 / 3;
+          padding: 28px 20px;
+          border-right: 1px solid rgba(130,140,160,.13);
+          background: var(--skwela-skeleton-surface);
+        }
+        .account-skeleton-brand {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 48px;
+        }
+        .account-skeleton-nav {
+          display: grid;
+          gap: 17px;
+          margin-top: 35px;
+        }
+        .account-skeleton-nav-item {
+          display: flex;
+          align-items: center;
+          gap: 13px;
+        }
+        .account-skeleton-topbar {
+          grid-column: 2;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 20px;
+          padding: 18px 32px;
+          border-bottom: 1px solid rgba(130,140,160,.13);
+          background: var(--skwela-skeleton-surface);
+        }
+        .account-skeleton-main {
+          grid-column: 2;
+          padding: 28px 32px 40px;
+          min-width: 0;
+        }
+        .account-skeleton-hero {
+          min-height: 170px;
+          display: flex;
+          align-items: center;
+          gap: 20px;
+          padding: 26px;
+          border-radius: 20px;
+          background: var(--card-bg, rgba(255,255,255,.72));
+          border: 1px solid var(--skwela-skeleton-border);
+        }
+        .account-skeleton-content {
+          display: grid;
+          grid-template-columns: minmax(0, 1.5fr) minmax(250px, .9fr);
+          gap: 22px;
+          margin-top: 24px;
+        }
+        .account-skeleton-column {
+          display: grid;
+          align-content: start;
+          gap: 18px;
+          min-width: 0;
+        }
+        .account-skeleton-card {
+          padding: 20px;
+          min-height: 130px;
+          border-radius: 17px;
+          background: var(--skwela-skeleton-surface);
+          border: 1px solid var(--skwela-skeleton-border);
+        }
+        .account-skeleton-line { height: 12px; margin-bottom: 12px; }
+        .account-skeleton-short { width: 34%; }
+        .account-skeleton-medium { width: 58%; }
+        .account-skeleton-long { width: 82%; }
+        .account-skeleton-circle { width: 46px; height: 46px; border-radius: 50%; flex: 0 0 auto; }
+        .account-skeleton-avatar { width: 42px; height: 42px; border-radius: 50%; }
+        .account-skeleton-stat-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+          margin-top: 20px;
+        }
+        .account-skeleton-stat { height: 76px; border-radius: 12px; }
+        @media (max-width: 900px) {
+          .account-loading-page { grid-template-columns: 1fr; grid-template-rows: 70px 1fr; }
+          .account-skeleton-sidebar { display: none; }
+          .account-skeleton-topbar, .account-skeleton-main { grid-column: 1; }
+          .account-skeleton-topbar { padding: 14px 20px; }
+          .account-skeleton-main { padding: 20px; }
+          .account-skeleton-content { grid-template-columns: 1fr; }
+          .account-skeleton-hero { min-height: 145px; }
+        }
+        @media (max-width: 520px) {
+          .account-skeleton-main { padding: 14px 14px 28px; }
+          .account-skeleton-hero { padding: 18px; gap: 12px; }
+          .account-skeleton-topbar { padding: 12px 16px; }
+          .account-skeleton-card { padding: 16px; }
+        }
+      `}</style>
+
+      <aside className="account-skeleton-sidebar">
+        <div className="account-skeleton-brand">
+          <span className="account-skeleton account-skeleton-circle" />
+          <span className="account-skeleton account-skeleton-line account-skeleton-medium" />
+        </div>
+        <div className="account-skeleton-nav">
+          {[1, 2, 3, 4, 5].map(item => (
+            <div className="account-skeleton-nav-item" key={item}>
+              <span className="account-skeleton account-skeleton-avatar" />
+              <span className="account-skeleton account-skeleton-line account-skeleton-medium" />
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: 70 }} className="account-skeleton-nav-item">
+          <span className="account-skeleton account-skeleton-avatar" />
+          <span className="account-skeleton account-skeleton-line account-skeleton-medium" />
+        </div>
+      </aside>
+
+      <header className="account-skeleton-topbar">
+        <div style={{ flex: 1 }}>
+          <span className="account-skeleton account-skeleton-line account-skeleton-short" />
+          <span className="account-skeleton account-skeleton-line account-skeleton-medium" />
+        </div>
+        <span className="account-skeleton account-skeleton-avatar" />
+      </header>
+
+      <main className="account-skeleton-main">
+        <section className="account-skeleton-hero">
+          <span className="account-skeleton account-skeleton-circle" style={{ width: 76, height: 76 }} />
+          <div style={{ flex: 1 }}>
+            <span className="account-skeleton account-skeleton-line account-skeleton-short" />
+            <span className="account-skeleton account-skeleton-line account-skeleton-long" />
+            <span className="account-skeleton account-skeleton-line account-skeleton-medium" />
+          </div>
+        </section>
+
+        <div className="account-skeleton-content">
+          <div className="account-skeleton-column">
+            <section className="account-skeleton-card">
+              <span className="account-skeleton account-skeleton-line account-skeleton-short" />
+              <span className="account-skeleton account-skeleton-line account-skeleton-long" />
+            </section>
+            <section className="account-skeleton-card">
+              <span className="account-skeleton account-skeleton-line account-skeleton-medium" />
+              <span className="account-skeleton account-skeleton-line account-skeleton-long" />
+              <span className="account-skeleton account-skeleton-line account-skeleton-long" />
+              <span className="account-skeleton account-skeleton-line account-skeleton-medium" />
+            </section>
+            <section className="account-skeleton-card">
+              <span className="account-skeleton account-skeleton-line account-skeleton-medium" />
+              <span className="account-skeleton account-skeleton-line account-skeleton-long" />
+            </section>
+          </div>
+          <div className="account-skeleton-column">
+            <section className="account-skeleton-card">
+              <span className="account-skeleton account-skeleton-line account-skeleton-medium" />
+              <div className="account-skeleton-stat-grid">
+                {[1, 2, 3, 4].map(item => (
+                  <span className="account-skeleton account-skeleton-stat" key={item} />
+                ))}
+              </div>
+            </section>
+            <section className="account-skeleton-card">
+              <span className="account-skeleton account-skeleton-line account-skeleton-medium" />
+              <span className="account-skeleton account-skeleton-line account-skeleton-long" />
+              <span className="account-skeleton account-skeleton-line account-skeleton-medium" />
+            </section>
+            <section className="account-skeleton-card">
+              <span className="account-skeleton account-skeleton-line account-skeleton-medium" />
+              <span className="account-skeleton account-skeleton-line account-skeleton-long" />
+              <span className="account-skeleton account-skeleton-line account-skeleton-short" />
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}
+
 /* ============================================================
    Homepage
    ============================================================ */
@@ -227,6 +430,7 @@ export default function Homepage() {
   const navigate = useNavigate()
   const location = useLocation()
   const feedback = useFeedback()
+  const isHomepageRoute = location.pathname === '/homepage'
 
   const [userId, setUserId] = useState(null)
   const [user, setUser] = useState(null)
@@ -311,55 +515,14 @@ export default function Homepage() {
           throw new Error('Please complete setup or sign in.')
         }
 
-        console.log('Loading user profile from:', API_BASE_URL)
-        console.log('Authentication token:', token ? 'Found' : 'Missing')
-
-        let response
-
-        try {
-          response = await fetch(
-            `${API_BASE_URL}/api/User/profile`,
-            {
-              method: 'GET',
-              headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/json',
-              },
-            }
-          )
-        } catch (networkError) {
-          console.error('Profile network error:', networkError)
-
-          throw new Error(
-            `Cannot connect to the Skwela backend at ${API_BASE_URL}. Check that your backend is running and your device can reach it.`
-          )
-        }
-
-        let result
-
-        try {
-          result = await response.json()
-        } catch {
-          throw new Error('The server returned an invalid response.')
-        }
+        const result = await getUserProfile()
 
         if (
-          !response.ok ||
           !result.success ||
           !result.user ||
           result.user.id === null ||
           result.user.id === undefined
         ) {
-          if (
-            (response.status === 401 || response.status === 403) &&
-            guestSession
-          ) {
-            localStorage.removeItem('skwela_token')
-            localStorage.removeItem('skwela_user')
-            await loadGuestAccount()
-            return
-          }
-
           throw new Error(
             result.message || 'Could not verify your account.'
           )
@@ -368,7 +531,7 @@ export default function Homepage() {
         if (cancelled) return
 
         const authenticatedUser = result.user
-        const authenticatedUserId = authenticatedUser.id
+        const authenticatedUserId = String(authenticatedUser.id)
 
         setUserId(authenticatedUserId)
         setUser(authenticatedUser)
@@ -967,47 +1130,58 @@ export default function Homepage() {
   ))
 
   const [selectedNav, setSelectedNav] = useState(activeNav)
-  const [pageTransitionPhase, setPageTransitionPhase] = useState('enter')
-  const pageTransitionTimerRef = useRef(null)
+  const [visitedPages, setVisitedPages] = useState(() => new Set([activeNav]))
 
-  useEffect(() => () => {
-    if (pageTransitionTimerRef.current !== null) {
-      window.clearTimeout(pageTransitionTimerRef.current)
-    }
-  }, [])
+  useEffect(() => {
+    const requestedPage = location.state?.activePage
 
-  useLayoutEffect(() => {
-    window.scrollTo(0, 0)
-  }, [activeNav])
-
-  function navigateToPage(page) {
-    if (page === selectedNav) return
-
-    if (page === 'home' && userId) {
-      setTasks(readUserArray(userId, 'te_items'))
-      setScheduleClasses(readScheduleClasses(userId))
-      setScheduleTime(new Date())
-    }
-
-    setSelectedNav(page)
-
-    if (pageTransitionTimerRef.current !== null) {
-      window.clearTimeout(pageTransitionTimerRef.current)
-    }
-
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setActiveNav(page)
-      setPageTransitionPhase('enter')
+    if (!Object.prototype.hasOwnProperty.call(PAGE_TITLES, requestedPage)) {
       return
     }
 
-    setPageTransitionPhase('exit')
+    setVisitedPages(current => (
+      current.has(requestedPage)
+        ? current
+        : new Set([...current, requestedPage])
+    ))
+    setSelectedNav(requestedPage)
+    setActiveNav(requestedPage)
+  }, [location.state?.activePage])
 
-    pageTransitionTimerRef.current = window.setTimeout(() => {
-      setActiveNav(page)
-      setPageTransitionPhase('enter')
-      pageTransitionTimerRef.current = null
-    }, 120)
+  function refreshDashboardData() {
+    if (!userId) return
+
+    setTasks(readUserArray(userId, 'te_items'))
+    setScheduleClasses(readScheduleClasses(userId))
+    setScheduleTime(new Date())
+
+    const savedStreak = localStorage.getItem(
+      getUserStorageKey(userId, 'streak')
+    )
+    setStreak(Number(savedStreak || 0))
+
+    const attendanceKey = getUserStorageKey(
+      userId,
+      'attendance_streak_enabled'
+    )
+    setAttendanceEnabled(localStorage.getItem(attendanceKey) !== 'false')
+  }
+
+  function navigateToPage(page) {
+    if (!Object.prototype.hasOwnProperty.call(PAGE_TITLES, page)) return
+    if (page === selectedNav) return
+
+    if (page === 'home') {
+      refreshDashboardData()
+    }
+
+    setVisitedPages(current => {
+      if (current.has(page)) return current
+      return new Set([...current, page])
+    })
+
+    setSelectedNav(page)
+    setActiveNav(page)
   }
 
   function handleNavigate(page) {
@@ -1074,19 +1248,7 @@ export default function Homepage() {
   /* Account loading and error screens */
 
   if (accountLoading) {
-    return (
-      <div
-        className="home-page"
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <p>Loading your account...</p>
-      </div>
-    )
+    return <AccountLoadingSkeleton />
   }
 
   if (accountError || !userId) {
@@ -1185,7 +1347,7 @@ export default function Homepage() {
                 type="button"
                 title="Refresh dashboard"
                 aria-label="Refresh dashboard"
-                onClick={() => window.location.reload()}
+                onClick={refreshDashboardData}
               >
                 ↻
               </button>
@@ -1273,17 +1435,55 @@ export default function Homepage() {
       </header>
 
       <main
-        className={`home-content app-view-transition app-view-transition--${pageTransitionPhase}${['study', 'gwa'].includes(activeNav) ? ' has-themed-topbar' : ''}${activeNav === 'schedule' ? ' schedule-content' : ''}`}
+        className={`home-content${['study', 'gwa'].includes(activeNav) ? ' has-themed-topbar' : ''}${activeNav === 'schedule' ? ' schedule-content' : ''}`}
       >
-        {activeNav === 'tasks' && <TasksEvents />}
+        {visitedPages.has('tasks') && (
+          <PageTransition
+            active={isHomepageRoute && activeNav === 'tasks'}
+            className="home-page-section"
+          >
+            <TasksEvents
+              accountId={userId}
+              isActive={activeNav === 'tasks'}
+            />
+          </PageTransition>
+        )}
 
-        {activeNav === 'schedule' && <Schedule />}
+        {visitedPages.has('schedule') && (
+          <PageTransition
+            active={isHomepageRoute && activeNav === 'schedule'}
+            className="home-page-section"
+          >
+            <Schedule
+              accountId={userId}
+              isActive={activeNav === 'schedule'}
+            />
+          </PageTransition>
+        )}
 
-        {activeNav === 'study' && <Study />}
+        {visitedPages.has('study') && (
+          <PageTransition
+            active={isHomepageRoute && activeNav === 'study'}
+            className="home-page-section"
+          >
+            <Study />
+          </PageTransition>
+        )}
 
-        {activeNav === 'gwa' && <GwaCalculato />}
+        {visitedPages.has('gwa') && (
+          <PageTransition
+            active={isHomepageRoute && activeNav === 'gwa'}
+            className="home-page-section"
+          >
+            <GwaCalculato />
+          </PageTransition>
+        )}
 
-        {activeNav === 'home' && (
+        {visitedPages.has('home') && (
+          <PageTransition
+            active={isHomepageRoute && activeNav === 'home'}
+            className="home-page-section"
+          >
           <>
             <section className="home-hero">
               <div className="home-hero-brand">
@@ -1721,6 +1921,7 @@ export default function Homepage() {
               </div>
             </div>
           </>
+          </PageTransition>
         )}
       </main>
 

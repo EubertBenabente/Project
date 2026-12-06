@@ -19,32 +19,47 @@ QuestPDF.Settings.License =
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Register CORS
+// ==========================================
+// CORS CONFIGURATION
+// ==========================================
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("ReactPolicy", policy =>
     {
-        policy.WithOrigins(
-            "http://localhost:5173",
-            "http://localhost:5174",
-            "https://mws79crr-5173.asse.devtunnels.ms"
-        )
-        .AllowAnyHeader()
-        .AllowAnyMethod();
+        policy
+            .WithOrigins(
+                "http://localhost:5173",
+                "http://localhost:5174",
+                "http://127.0.0.1:5173",
+                "http://127.0.0.1:5174",
+                "https://mws79crr-5173.asse.devtunnels.ms"
+            )
+            .AllowAnyHeader()
+            .AllowAnyMethod();
     });
 });
 
-// Register Data Protection
+// ==========================================
+// DATA PROTECTION
+// ==========================================
+
 builder.Services.AddDataProtection()
     .SetApplicationName("Skwela");
 
-// Register controllers
+// ==========================================
+// CONTROLLERS
+// ==========================================
+
 builder.Services.AddControllers();
 
-// Register default HTTP client
+// ==========================================
+// HTTP CLIENTS
+// ==========================================
+
 builder.Services.AddHttpClient();
 
-// Register shared OpenRouter HTTP client
+// OpenRouter HTTP Client
 builder.Services
     .AddHttpClient("OpenRouterStudy", client =>
     {
@@ -74,18 +89,22 @@ builder.Services
                 TimeSpan.FromSeconds(30)
         });
 
-// Register Gemini HTTP clients
+// Gemini Study HTTP Client
 builder.Services.AddHttpClient("GeminiStudy", client =>
 {
     client.Timeout = TimeSpan.FromMinutes(3);
 });
 
+// Gemini Schedule HTTP Client
 builder.Services.AddHttpClient("GeminiSchedule", client =>
 {
     client.Timeout = TimeSpan.FromMinutes(3);
 });
 
-// Register Swagger
+// ==========================================
+// SWAGGER
+// ==========================================
+
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(options =>
@@ -118,7 +137,10 @@ builder.Services.AddSwaggerGen(options =>
         });
 });
 
-// Connect SQL Server
+// ==========================================
+// SQL SERVER DATABASE
+// ==========================================
+
 builder.Services.AddDbContext<SkwelaDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString(
@@ -127,7 +149,10 @@ builder.Services.AddDbContext<SkwelaDbContext>(options =>
     )
 );
 
-// Configure JWT Authentication
+// ==========================================
+// JWT AUTHENTICATION
+// ==========================================
+
 var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException(
         "JWT signing key is missing from configuration."
@@ -169,39 +194,68 @@ builder.Services.AddAuthentication(options =>
         };
 });
 
-// Register Authorization
+// ==========================================
+// AUTHORIZATION
+// ==========================================
+
 builder.Services.AddAuthorization();
 
-// Register application services
+// ==========================================
+// APPLICATION SERVICES
+// ==========================================
+
 builder.Services.AddScoped<GoogleTokenProtectionService>();
 builder.Services.AddScoped<GoogleClassroomService>();
 builder.Services.AddScoped<GeminiScheduleService>();
 builder.Services.AddScoped<GeminiStudyService>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 
-// Register Memory Cache
+// ==========================================
+// MEMORY CACHE
+// ==========================================
+
 builder.Services.AddMemoryCache();
+
+// ==========================================
+// BUILD APPLICATION
+// ==========================================
 
 var app = builder.Build();
 
-// Enable Swagger
+// ==========================================
+// SWAGGER
+// ==========================================
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-// Enable CORS
+// ==========================================
+// MIDDLEWARE ORDER
+// ==========================================
+
+app.UseRouting();
+
+// CORS must run before authentication
+// so preflight OPTIONS requests are handled correctly.
 app.UseCors("ReactPolicy");
 
-// Enable Authentication
 app.UseAuthentication();
+
 app.UseAuthorization();
 
-// Register API controllers
+// ==========================================
+// API CONTROLLERS
+// ==========================================
+
 app.MapControllers();
 
-// Test API
+// ==========================================
+// TEST API
+// ==========================================
+
 app.MapGet("/api/test", () =>
 {
     return Results.Ok(new
@@ -211,7 +265,10 @@ app.MapGet("/api/test", () =>
     });
 });
 
-// Test Database
+// ==========================================
+// TEST DATABASE
+// ==========================================
+
 app.MapGet("/api/test-db", async (SkwelaDbContext db) =>
 {
     bool connected =
@@ -226,5 +283,9 @@ app.MapGet("/api/test-db", async (SkwelaDbContext db) =>
             : "Database connection failed."
     });
 });
+
+// ==========================================
+// RUN APPLICATION
+// ==========================================
 
 app.Run();

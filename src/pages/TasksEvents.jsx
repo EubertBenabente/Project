@@ -1,9 +1,11 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import owlImage from '../assets/owl1-transparent.png'
-import { apiRequest } from '../services/api'
+import { apiRequest, getUserProfile } from '../services/api'
 import { useFeedback } from '../components/feedback-context.js'
+import { ModalCloseButton } from '../components/ModalControls.jsx'
 import '../styles/TasksEvents.css'
+import '../styles/modal-system.css'
 
 /* ============================================================
    CONSTANTS & HELPERS
@@ -335,17 +337,30 @@ function SwipeCard({ children, onDone, onCancel }) {
 function ChooseTypeSheet({ onClose, onChoose }) {
   return (
     <div
-      className="te-overlay"
+      className="te-overlay skwela-modal-overlay"
       onClick={e => e.target === e.currentTarget && onClose()}
     >
-      <div className="te-modal">
-        <p className="te-choose-title">WHAT DO YOU WANT TO ADD?</p>
+      <div
+        className="te-modal skwela-modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="te-choose-title"
+      >
+        <ModalCloseButton onClick={onClose} />
+        <p id="te-choose-title" className="te-choose-title">
+          WHAT DO YOU WANT TO ADD?
+        </p>
 
         <button
           className="te-choose-option"
           onClick={() => onChoose('task')}
         >
-          <div className="te-choose-option-icon blue">📋</div>
+          <div className="te-choose-option-icon blue skwela-modal-option-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="5" y="4" width="14" height="17" rx="2" />
+              <path d="M9 4V3h6v1M9 9h6M9 13h6M9 17h4" />
+            </svg>
+          </div>
 
           <div className="te-choose-option-text">
             <strong>Task</strong>
@@ -359,7 +374,12 @@ function ChooseTypeSheet({ onClose, onChoose }) {
           className="te-choose-option"
           onClick={() => onChoose('event')}
         >
-          <div className="te-choose-option-icon orange">📅</div>
+          <div className="te-choose-option-icon orange skwela-modal-option-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M7 3v4M17 3v4M3 10h18M8 14h3M13 14h3M8 18h3" />
+            </svg>
+          </div>
 
           <div className="te-choose-option-text">
             <strong>Event</strong>
@@ -369,9 +389,6 @@ function ChooseTypeSheet({ onClose, onChoose }) {
           <span className="te-choose-option-arrow">›</span>
         </button>
 
-        <button className="te-choose-cancel" onClick={onClose}>
-          Cancel
-        </button>
       </div>
     </div>
   )
@@ -424,15 +441,21 @@ function TaskFormModal({ onClose, onAdd, editItem }) {
 
   return (
     <div
-      className="te-overlay"
+      className="te-overlay skwela-modal-overlay"
       onClick={e => e.target === e.currentTarget && onClose()}
     >
-      <div className="te-modal te-modal-scroll">
+      <div
+        className="te-modal te-modal-scroll skwela-modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="te-task-title"
+      >
+        <ModalCloseButton onClick={onClose} />
         <p className="te-form-title">
           {editItem ? 'EDIT TASK' : 'NEW TASK'}
         </p>
 
-        <h2 className="te-form-heading">
+        <h2 id="te-task-title" className="te-form-heading">
           {editItem ? 'EDIT TASK' : 'NEW TASK'}
         </h2>
 
@@ -460,7 +483,12 @@ function TaskFormModal({ onClose, onAdd, editItem }) {
             style={{ marginBottom:6, position:'relative' }}
             onClick={() => setShowCal(c => !c)}
           >
-            <span className="te-row-btn-icon">📅</span>
+            <span className="te-row-btn-icon skwela-modal-inline-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="5" width="18" height="16" rx="2" />
+                <path d="M7 3v4M17 3v4M3 10h18M8 14h3M13 14h3" />
+              </svg>
+            </span>
 
             <div className="te-row-btn-body">
               <div className="te-row-btn-label">
@@ -501,7 +529,11 @@ function TaskFormModal({ onClose, onAdd, editItem }) {
           </div>
 
           <div className="te-row-btn" style={{ cursor:'default' }}>
-            <span className="te-row-btn-icon">🔔</span>
+            <span className="te-row-btn-icon skwela-modal-inline-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+              </svg>
+            </span>
 
             <div className="te-row-btn-body">
               <div className="te-row-btn-label">Remind me</div>
@@ -518,7 +550,12 @@ function TaskFormModal({ onClose, onAdd, editItem }) {
           </div>
 
           <div className="te-toggle-row">
-            <span className="te-toggle-icon">🌿</span>
+            <span className="te-toggle-icon skwela-modal-inline-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M20 4c-8 0-14 3-14 10a6 6 0 0 0 6 6c7 0 8-8 8-16Z" />
+                <path d="M4 21c3-5 7-8 12-11" />
+              </svg>
+            </span>
 
             <div className="te-toggle-body">
               <div className="te-toggle-label">Remind me before due</div>
@@ -553,15 +590,7 @@ function TaskFormModal({ onClose, onAdd, editItem }) {
             <span style={{ color:'#c0d4e8', fontSize:14 }}>›</span>
           </div>
 
-          <div className="te-form-actions">
-            <button
-              type="button"
-              className="te-btn-cancel"
-              onClick={onClose}
-            >
-              Cancel
-            </button>
-
+          <div className="te-form-actions skwela-modal-actions">
             <button
               type="submit"
               className="te-btn-submit"
@@ -611,15 +640,24 @@ function EventFormModal({ onClose, onAdd, editItem }) {
 
   return (
     <div
-      className="te-overlay"
+      className="te-overlay skwela-modal-overlay"
       onClick={e => e.target === e.currentTarget && onClose()}
     >
-      <div className="te-modal te-modal-scroll">
+      <div
+        className="te-modal te-modal-scroll skwela-modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="te-event-title"
+      >
+        <ModalCloseButton onClick={onClose} />
         <p className="te-form-title">
           {editItem ? 'EDIT EVENT' : 'NEW EVENT'}
         </p>
 
         <form onSubmit={submit}>
+          <h2 id="te-event-title" className="te-form-heading">
+            {editItem ? 'EDIT EVENT' : 'NEW EVENT'}
+          </h2>
           <input
             className={`te-name-input${nameErr ? ' error' : ''}`}
             placeholder="e.g., CyberDays"
@@ -688,15 +726,7 @@ function EventFormModal({ onClose, onAdd, editItem }) {
             <span style={{ color:'#c0d4e8', fontSize:14 }}>›</span>
           </div>
 
-          <div className="te-form-actions">
-            <button
-              type="button"
-              className="te-btn-cancel"
-              onClick={onClose}
-            >
-              Cancel
-            </button>
-
+          <div className="te-form-actions skwela-modal-actions">
             <button type="submit" className="te-btn-submit">
               {editItem ? 'Save Changes' : 'Add Event'}
             </button>
@@ -813,11 +843,17 @@ function RepeatFormModal({ onClose, onAdd, editItem }) {
 
   return (
     <div
-      className="te-overlay"
+      className="te-overlay skwela-modal-overlay"
       onClick={e => e.target === e.currentTarget && onClose()}
     >
-      <div className="te-modal te-modal-scroll">
-        <p className="te-form-title">
+      <div
+        className="te-modal te-modal-scroll skwela-modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="te-repeat-title"
+      >
+        <ModalCloseButton onClick={onClose} />
+        <p id="te-repeat-title" className="te-form-title">
           {editItem ? 'EDIT REPEATING REMINDER' : 'NEW REPEATING REMINDER'}
         </p>
 
@@ -882,7 +918,11 @@ function RepeatFormModal({ onClose, onAdd, editItem }) {
           </div>
 
           <div className="te-time-row">
-            <span className="te-time-icon">🔔</span>
+            <span className="te-time-icon skwela-modal-inline-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+              </svg>
+            </span>
 
             <div className="te-time-label">
               <strong>Time</strong>
@@ -899,19 +939,17 @@ function RepeatFormModal({ onClose, onAdd, editItem }) {
 
           {nf && (
             <div className="te-next-fire">
-              <span>⏭</span> Next fire: <strong>{nf}</strong>
+              <span className="skwela-modal-inline-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+              </span>
+              Next fire: <strong>{nf}</strong>
             </div>
           )}
 
-          <div className="te-form-actions">
-            <button
-              type="button"
-              className="te-btn-cancel"
-              onClick={onClose}
-            >
-              Cancel
-            </button>
-
+          <div className="te-form-actions skwela-modal-actions">
             <button type="submit" className="te-btn-submit">
               {editItem ? 'Save Changes' : 'Add Reminder'}
             </button>
@@ -948,11 +986,19 @@ function ChecklistModal({ onClose, onAdd }) {
 
   return (
     <div
-      className="te-overlay"
+      className="te-overlay skwela-modal-overlay"
       onClick={e => e.target === e.currentTarget && onClose()}
     >
-      <div className="te-modal">
-        <p className="te-form-title">NEW CHECKLIST ITEM</p>
+      <div
+        className="te-modal skwela-modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="te-checklist-title"
+      >
+        <ModalCloseButton onClick={onClose} />
+        <p id="te-checklist-title" className="te-form-title">
+          NEW CHECKLIST ITEM
+        </p>
 
         <p style={{ fontSize:12, color:'#8fa0b0', margin:'0 0 14px' }}>
           Something quick you don't want to forget
@@ -976,15 +1022,7 @@ function ChecklistModal({ onClose, onAdd }) {
             </p>
           )}
 
-          <div className="te-form-actions">
-            <button
-              type="button"
-              className="te-btn-cancel"
-              onClick={onClose}
-            >
-              Cancel
-            </button>
-
+          <div className="te-form-actions skwela-modal-actions">
             <button type="submit" className="te-btn-submit">
               Add Item
             </button>
@@ -1239,7 +1277,91 @@ function GoogleClassroomAssignmentCard({ entry }) {
    MAIN PAGE
    ============================================================ */
 
-export default function TasksEvents() {
+
+function TasksEventsSkeleton() {
+  return (
+    <div className="te-page te-skeleton-page skwela-skeleton" aria-busy="true" aria-label="Loading tasks and events">
+      <style>{`
+        .te-skeleton-page .te-skel-line { height: 12px; margin: 8px 0; border-radius: 20px; }
+        .te-skeleton-page .te-skel-title { height: 25px; width: min(340px, 72%); margin-bottom: 12px; }
+        .te-skeleton-page .te-skel-subtitle { height: 12px; width: min(230px, 55%); }
+        .te-skeleton-page .te-skel-icon { width: 42px; height: 42px; border-radius: 13px; flex: 0 0 auto; }
+        .te-skeleton-page .te-skel-hero { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:24px; border-radius:20px; margin-bottom:20px; background:var(--skwela-skeleton-surface); }
+        .te-skeleton-page .te-skel-actions { display:flex; gap:10px; }
+        .te-skeleton-page .te-skel-action { width:42px; height:42px; border-radius:12px; }
+        .te-skeleton-page .te-skel-controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,.42fr); gap:18px; align-items:stretch; margin-bottom:20px; }
+        .te-skeleton-page .te-skel-tabs { display:flex; flex-wrap:wrap; gap:9px; align-content:start; }
+        .te-skeleton-page .te-skel-tab { height:40px; width:105px; border-radius:12px; }
+        .te-skeleton-page .te-skel-stat { min-height:130px; border-radius:18px; padding:18px; display:flex; align-items:center; gap:16px; background:var(--skwela-skeleton-surface); }
+        .te-skeleton-page .te-skel-stat-copy { flex:1; }
+        .te-skeleton-page .te-skel-stat-copy .te-skel-line:first-child { width:42%; }
+        .te-skeleton-page .te-skel-stat-copy .te-skel-line:nth-child(2) { width:25%; height:26px; }
+        .te-skeleton-page .te-skel-stat-copy .te-skel-line:nth-child(3) { width:65%; }
+        .te-skeleton-page .te-skel-section { padding:20px; border-radius:18px; background:var(--skwela-skeleton-surface); }
+        .te-skeleton-page .te-skel-section-head { display:flex; justify-content:space-between; align-items:center; gap:14px; margin-bottom:18px; }
+        .te-skeleton-page .te-skel-card { display:flex; align-items:center; gap:14px; padding:15px; margin-top:12px; border:1px solid var(--skwela-skeleton-border); border-radius:14px; }
+        .te-skeleton-page .te-skel-card-copy { flex:1; min-width:0; }
+        .te-skeleton-page .te-skel-card-copy .te-skel-line:first-child { width:58%; }
+        .te-skeleton-page .te-skel-card-copy .te-skel-line:last-child { width:34%; }
+        .te-skeleton-page .te-skel-pill { width:64px; height:25px; border-radius:20px; }
+        @media (max-width:700px) {
+          .te-skeleton-page .te-skel-hero { padding:18px; }
+          .te-skeleton-page .te-skel-controls { grid-template-columns:1fr; }
+          .te-skeleton-page .te-skel-stat { min-height:105px; }
+          .te-skeleton-page .te-skel-tab { width:calc(50% - 5px); }
+          .te-skeleton-page .te-skel-section { padding:14px; }
+        }
+      `}</style>
+
+      <div className="te-skel-hero">
+        <div style={{ flex:1 }}>
+          <div className="te-skel-block te-skel-title" />
+          <div className="te-skel-block te-skel-subtitle" />
+        </div>
+        <div className="te-skel-actions">
+          <div className="te-skel-block te-skel-action" />
+          <div className="te-skel-block te-skel-action" />
+        </div>
+      </div>
+
+      <div className="te-skel-controls">
+        <div className="te-skel-tabs">
+          {[0,1,2,3].map(item => <div key={item} className="te-skel-block te-skel-tab" />)}
+        </div>
+        <div className="te-skel-stat">
+          <div className="te-skel-block te-skel-icon" />
+          <div className="te-skel-stat-copy">
+            <div className="te-skel-block te-skel-line" />
+            <div className="te-skel-block te-skel-line" />
+            <div className="te-skel-block te-skel-line" />
+          </div>
+        </div>
+      </div>
+
+      <section className="te-skel-section">
+        <div className="te-skel-section-head">
+          <div className="te-skel-block te-skel-line" style={{ width:150 }} />
+          <div className="te-skel-block te-skel-line" style={{ width:90 }} />
+        </div>
+        {[0,1,2].map(item => (
+          <div className="te-skel-card" key={item}>
+            <div className="te-skel-block te-skel-icon" />
+            <div className="te-skel-card-copy">
+              <div className="te-skel-block te-skel-line" />
+              <div className="te-skel-block te-skel-line" />
+            </div>
+            <div className="te-skel-block te-skel-pill" />
+          </div>
+        ))}
+      </section>
+    </div>
+  )
+}
+
+export default function TasksEvents({
+  isActive = true,
+  accountId: suppliedAccountId = null,
+}) {
   const feedback = useFeedback()
 
   const showToast = useCallback((msg, type = 'success') => {
@@ -1255,22 +1377,47 @@ export default function TasksEvents() {
      ACCOUNT IDENTITY AND LOADING
      ------------------------------------------------------------ */
 
-  const [userId, setUserId] = useState(null)
-  const [accountLoading, setAccountLoading] = useState(true)
+  const [initialAccountData] = useState(() => {
+    if (suppliedAccountId === null || suppliedAccountId === undefined) {
+      return null
+    }
+
+    const id = String(suppliedAccountId)
+    const savedItems = loadUserData(id, 'te_items', [])
+    const savedRepeats = loadUserData(id, 'te_repeats', [])
+    const savedChecklist = loadUserData(id, 'te_checklist', [])
+
+    return {
+      userId: id,
+      items: Array.isArray(savedItems) ? savedItems : [],
+      repeats: Array.isArray(savedRepeats) ? savedRepeats : [],
+      checklist: Array.isArray(savedChecklist) ? savedChecklist : [],
+      skipClassroomWarning: id.startsWith('guest-')
+        ? false
+        : loadUserData(id, 'te_skip_classroom_warning', false),
+    }
+  })
+
+  const [userId, setUserId] = useState(initialAccountData?.userId ?? null)
+  const [accountLoading, setAccountLoading] = useState(!initialAccountData)
   const [accountError, setAccountError] = useState('')
 
   const isGuest = Boolean(userId?.startsWith('guest-'))
 
-  const [items, setItems] = useState([])
-  const [repeats, setRepeats] = useState([])
-  const [clItems, setClItems] = useState([])
-  const [skipClassroomWarning, setSkipClassroomWarning] = useState(false)
+  const [items, setItems] = useState(initialAccountData?.items ?? [])
+  const [repeats, setRepeats] = useState(initialAccountData?.repeats ?? [])
+  const [clItems, setClItems] = useState(initialAccountData?.checklist ?? [])
+  const [skipClassroomWarning, setSkipClassroomWarning] = useState(
+    initialAccountData?.skipClassroomWarning ?? false
+  )
 
   /* ------------------------------------------------------------
      INITIALIZE REGISTERED OR GUEST ACCOUNT
      ------------------------------------------------------------ */
 
   useEffect(() => {
+    if (initialAccountData) return undefined
+
     let active = true
 
     async function initializeAccount() {
@@ -1295,7 +1442,7 @@ export default function TasksEvents() {
 
           accountId = String(accountId)
         } else {
-          const profile = await apiRequest('/api/User/profile')
+          const profile = await getUserProfile()
           const currentUserId = profile?.user?.id
 
           if (
@@ -1349,7 +1496,23 @@ export default function TasksEvents() {
     return () => {
       active = false
     }
-  }, [])
+  }, [initialAccountData])
+
+  useEffect(() => {
+    if (!isActive || !userId) return
+
+    const savedItems = loadUserData(userId, 'te_items', [])
+    const savedRepeats = loadUserData(userId, 'te_repeats', [])
+    const savedChecklist = loadUserData(userId, 'te_checklist', [])
+    const savedWarningPreference = isGuest
+      ? false
+      : loadUserData(userId, 'te_skip_classroom_warning', false)
+
+    setItems(Array.isArray(savedItems) ? savedItems : [])
+    setRepeats(Array.isArray(savedRepeats) ? savedRepeats : [])
+    setClItems(Array.isArray(savedChecklist) ? savedChecklist : [])
+    setSkipClassroomWarning(Boolean(savedWarningPreference))
+  }, [isActive, userId, isGuest])
 
   /* ------------------------------------------------------------
      GOOGLE CLASSROOM STATES
@@ -1361,6 +1524,7 @@ export default function TasksEvents() {
   const [classroomAssignments, setClassroomAssignments] = useState([])
   const [classroomLoading, setClassroomLoading] = useState(false)
   const [classroomError, setClassroomError] = useState('')
+  const classroomLoadRef = useRef(null)
 
   /* ------------------------------------------------------------
      ACCOUNT-SPECIFIC STORAGE
@@ -1400,48 +1564,61 @@ export default function TasksEvents() {
      GOOGLE CLASSROOM API FUNCTIONS
      ------------------------------------------------------------ */
 
-  const loadClassroomData = useCallback(async () => {
+  const loadClassroomData = useCallback(() => {
     if (!userId || isGuest) {
       setClassroomConnected(false)
       setClassroomEmail('')
       setClassroomAssignments([])
       setClassroomError('')
       setClassroomLoading(false)
-      return false
+      return Promise.resolve(false)
     }
 
-    setClassroomLoading(true)
-    setClassroomError('')
+    if (classroomLoadRef.current) {
+      return classroomLoadRef.current
+    }
 
-    try {
-      const status = await apiRequest('/api/GoogleClassroom/status')
+    const request = (async () => {
+      setClassroomLoading(true)
+      setClassroomError('')
 
-      setClassroomConnected(Boolean(status.connected))
-      setClassroomEmail(status.connection?.googleEmail || '')
+      try {
+        const status = await apiRequest('/api/GoogleClassroom/status')
 
-      if (!status.connected) {
-        setClassroomAssignments([])
+        setClassroomConnected(Boolean(status.connected))
+        setClassroomEmail(status.connection?.googleEmail || '')
+
+        if (!status.connected) {
+          setClassroomAssignments([])
+          return false
+        }
+
+        const data = await apiRequest('/api/GoogleClassroom/assignments')
+
+        setClassroomAssignments(
+          Array.isArray(data.assignments)
+            ? data.assignments
+            : []
+        )
+
+        return true
+      } catch (error) {
+        setClassroomError(
+          error.message || 'Unable to load Google Classroom.'
+        )
+
         return false
+      } finally {
+        setClassroomLoading(false)
+
+        if (classroomLoadRef.current === request) {
+          classroomLoadRef.current = null
+        }
       }
+    })()
 
-      const data = await apiRequest('/api/GoogleClassroom/assignments')
-
-      setClassroomAssignments(
-        Array.isArray(data.assignments)
-          ? data.assignments
-          : []
-      )
-
-      return true
-    } catch (error) {
-      setClassroomError(
-        error.message || 'Unable to load Google Classroom.'
-      )
-
-      return false
-    } finally {
-      setClassroomLoading(false)
-    }
+    classroomLoadRef.current = request
+    return request
   }, [userId, isGuest])
 
   /* ------------------------------------------------------------
@@ -1449,7 +1626,7 @@ export default function TasksEvents() {
      ------------------------------------------------------------ */
 
   useEffect(() => {
-    if (!userId || isGuest) return
+    if (!isActive || !userId || isGuest) return
 
     const refreshInterval = setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -1460,7 +1637,7 @@ export default function TasksEvents() {
     return () => {
       clearInterval(refreshInterval)
     }
-  }, [userId, isGuest, loadClassroomData])
+  }, [isActive, userId, isGuest, loadClassroomData])
 
   /* ------------------------------------------------------------
      GOOGLE CLASSROOM CONNECTION
@@ -1990,15 +2167,7 @@ export default function TasksEvents() {
      ============================================================ */
 
   if (accountLoading) {
-    return (
-      <div className="te-page">
-        <div className="te-empty">
-          <div className="te-empty-icon">⏳</div>
-          <h3>Loading your tasks...</h3>
-          <p>Preparing your account data.</p>
-        </div>
-      </div>
-    )
+    return <TasksEventsSkeleton />
   }
 
   if (accountError || !userId) {
@@ -2115,8 +2284,8 @@ export default function TasksEvents() {
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path
-                  d="M19.4 13.5 21 14.7l-1.6 2.8-1.9-.8a7.8 7.8 0 0 1-1.6.9l-.3 2h-3.2l-.3-2a7.8 7.8 0 0 1-1.6-.9l-1.9.8L7 14.7l1.6-1.2a7 7 0 0 1 0-1.9L7 10.4l1.6-2.8 1.9.8a7.8 7.8 0 0 1 1.6-.9l.3-2h3.2l.3 2a7.8 7.8 0 0 1 1.6.9l1.9-.8 1.6 2.8-1.6 1.2a7 7 0 0 1 0 1.9ZM14 12a2 2 0 1 0-4 0 2 2 0 0 0 4 0Z"
-                  fill="currentColor"
+                  fillRule="evenodd"
+                  d="M19.14 12.94a7.49 7.49 0 0 0 .06-.94 7.49 7.49 0 0 0-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.28 7.28 0 0 0-1.63-.94l-.36-2.54A.48.48 0 0 0 13.88 2h-3.76a.48.48 0 0 0-.49.41l-.36 2.54a7.28 7.28 0 0 0-1.63.94l-2.39-.96a.48.48 0 0 0-.61.22L2.72 8.47a.48.48 0 0 0 .12.64l2.03 1.58a6.9 6.9 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96a7.28 7.28 0 0 0 1.63.94l.36 2.54a.48.48 0 0 0 .49.41h3.76a.48.48 0 0 0 .49-.41l.36-2.54a7.28 7.28 0 0 0 1.63-.94l2.39.96a.5.5 0 0 0 .61-.22l1.92-3.32a.48.48 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"
                 />
               </svg>
             </button>

@@ -352,29 +352,8 @@
 
 .gwa-workflow-header p {
   color: #71859a;
-  font-size: 12px;
+  font-size: 10px;
   line-height: 1.5;
-}
-
-.gwa-workflow-header > button {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  flex: 0 0 auto;
-  place-items: center;
-  border: 0;
-  border-radius: 10px;
-  background: #f3f6f9;
-  color: #617386;
-  font-size: 24px;
-  line-height: 1;
-  cursor: pointer;
-  transition: background 140ms ease, color 140ms ease;
-}
-
-.gwa-workflow-header > button:hover {
-  background: #e8eef5;
-  color: #243b53;
 }
 
 .gwa-workflow-options {

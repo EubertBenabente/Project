@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import scheduleHeaderImage from "../assets/mysched_header.png";
 import { SCHEDULE_STORAGE_KEY } from "../services/schedule";
-import { apiRequest } from "../services/api";
+import { getUserProfile } from "../services/api";
 import "../styles/sched.css";
 import { useFeedback } from "../components/feedback-context.js";
+import SkeletonBlock from "../components/SkeletonBlock.jsx";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -234,15 +235,31 @@ function drawSchedulePreview(canvas, headerImage, classes, dayCount) {
   });
 }
 
-function Schedule() {
+function Schedule({
+  isActive = true,
+  accountId: suppliedAccountId = null,
+}) {
   const feedback = useFeedback();
 
-  const [userId, setUserId] = useState(null);
-  const [isGuest, setIsGuest] = useState(false);
-  const [accountLoading, setAccountLoading] = useState(true);
+  const [initialSchedule] = useState(() => {
+    if (suppliedAccountId === null || suppliedAccountId === undefined) {
+      return null;
+    }
+
+    const id = String(suppliedAccountId);
+
+    return {
+      userId: id,
+      isGuest: id.startsWith("guest-"),
+      classes: readClasses(id),
+    };
+  });
+  const [userId, setUserId] = useState(initialSchedule?.userId ?? null);
+  const [isGuest, setIsGuest] = useState(initialSchedule?.isGuest ?? false);
+  const [accountLoading, setAccountLoading] = useState(!initialSchedule);
   const [accountError, setAccountError] = useState("");
 
-  const [classes, setClasses] = useState([]);
+  const [classes, setClasses] = useState(initialSchedule?.classes ?? []);
 
   const [view, setView] = useState("weekly");
   const [semester, setSemester] = useState("1st sem");
@@ -278,6 +295,8 @@ function Schedule() {
 
   // Load the guest schedule locally or the registered account schedule.
   useEffect(() => {
+    if (initialSchedule) return undefined;
+
     let cancelled = false;
 
     async function loadAccountSchedule() {
@@ -303,7 +322,7 @@ function Schedule() {
 
         setIsGuest(false);
 
-        const response = await apiRequest("/api/User/profile");
+        const response = await getUserProfile();
         const accountId = response?.user?.id;
 
         if (!accountId) {
@@ -312,8 +331,10 @@ function Schedule() {
 
         if (cancelled) return;
 
-        setUserId(accountId);
-        setClasses(readClasses(accountId));
+        const normalizedAccountId = String(accountId);
+
+        setUserId(normalizedAccountId);
+        setClasses(readClasses(normalizedAccountId));
       } catch (error) {
         console.error("Could not load your account schedule.", error);
 
@@ -336,7 +357,13 @@ function Schedule() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [feedback, initialSchedule]);
+
+  useEffect(() => {
+    if (!isActive || !userId || accountLoading) return;
+
+    setClasses(readClasses(userId));
+  }, [isActive, userId, accountLoading]);
 
   // Generate the schedule image preview.
   useEffect(() => {
@@ -602,11 +629,21 @@ function Schedule() {
 
   if (accountLoading) {
     return (
-      <main className="schedule-page">
-        <section className="schedule-board">
-          <p className="schedule-edit-hint" role="status">
-            Loading your personal schedule...
-          </p>
+      <main className="schedule-page skwela-skeleton" aria-busy="true" aria-label="Loading your schedule">
+        <section className="schedule-board schedule-skeleton" role="status">
+          <div className="schedule-skeleton-header">
+            <SkeletonBlock className="schedule-skeleton-title" />
+            <SkeletonBlock className="schedule-skeleton-action" />
+          </div>
+          <div className="schedule-skeleton-week">
+            {Array.from({ length: 5 }, (_, day) => (
+              <div className="schedule-skeleton-day skwela-skeleton-panel" key={day}>
+                <SkeletonBlock className="schedule-skeleton-title" />
+                <SkeletonBlock className="schedule-skeleton-class" />
+                <SkeletonBlock className="schedule-skeleton-class" />
+              </div>
+            ))}
+          </div>
         </section>
       </main>
     );
@@ -754,8 +791,8 @@ function Schedule() {
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path
-                  d="m19.4 13.5 1.4 1.1-1.4 2.4-1.7-.7a7.7 7.7 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a7.7 7.7 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8L6.2 10.6l1.4-2.4 1.7.7a7.7 7.7 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a7.7 7.7 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8ZM12 14.5a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8Z"
-                  fill="currentColor"
+                  fillRule="evenodd"
+                  d="M19.14 12.94a7.49 7.49 0 0 0 .06-.94 7.49 7.49 0 0 0-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.28 7.28 0 0 0-1.63-.94l-.36-2.54A.48.48 0 0 0 13.88 2h-3.76a.48.48 0 0 0-.49.41l-.36 2.54a7.28 7.28 0 0 0-1.63.94l-2.39-.96a.48.48 0 0 0-.61.22L2.72 8.47a.48.48 0 0 0 .12.64l2.03 1.58a6.9 6.9 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96a7.28 7.28 0 0 0 1.63.94l.36 2.54a.48.48 0 0 0 .49.41h3.76a.48.48 0 0 0 .49-.41l.36-2.54a7.28 7.28 0 0 0 1.63-.94l2.39.96a.5.5 0 0 0 .61-.22l1.92-3.32a.48.48 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"
                 />
               </svg>
             </button>

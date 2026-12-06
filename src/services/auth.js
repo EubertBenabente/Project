@@ -1,5 +1,5 @@
 
-import { apiRequest } from './api'
+import { apiRequest, clearUserProfileCache } from './api'
 
 const SESSION_KEY = 'skwela_user'
 const TOKEN_KEY = 'skwela_token'
@@ -38,6 +38,8 @@ export async function registerAccount({ name, email, password }) {
 }
 
 export async function loginAccount(email, password) {
+  clearUserProfileCache()
+
   const data = await apiRequest('/api/Auth/login', {
     method: 'POST',
     body: JSON.stringify({
@@ -131,11 +133,13 @@ export function getCurrentUser() {
 }
 
 export function logoutAccount() {
+  clearUserProfileCache()
   localStorage.removeItem(SESSION_KEY)
   localStorage.removeItem(TOKEN_KEY)
 }
 
 export function beginLogoutTransition() {
+  clearUserProfileCache()
   sessionStorage.setItem('skwela_logout_transition', 'true')
   localStorage.removeItem(SESSION_KEY)
   localStorage.removeItem(TOKEN_KEY)

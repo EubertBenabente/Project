@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import owlLogo from "../assets/owl-logo.png";
 import { getUserProfile } from "../services/api";
+import SkeletonBlock from "../components/SkeletonBlock.jsx";
 import { beginLogoutTransition } from "../services/auth";
 import "../styles/settings.css";
 import { useFeedback } from "../components/feedback-context.js";
@@ -359,8 +360,24 @@ export default function Settings() {
   if (accountLoading) {
     return (
       <main className="settings-page">
-        <div className="settings-content">
-          <p>Loading your account settings...</p>
+        <header className="settings-hero skwela-skeleton" aria-hidden="true">
+          <div className="settings-topline">
+            <SkeletonBlock className="settings-skeleton-back" />
+            <div className="settings-heading">
+              <SkeletonBlock className="settings-skeleton-heading" />
+              <SkeletonBlock className="settings-skeleton-line short" />
+            </div>
+            <SkeletonBlock className="settings-skeleton-logo" />
+          </div>
+        </header>
+        <div className="settings-content settings-skeleton skwela-skeleton" role="status" aria-busy="true" aria-label="Loading your account settings">
+          {[0, 1, 2].map((card) => (
+            <section className="settings-skeleton-card skwela-skeleton-panel" key={card}>
+              <SkeletonBlock className="settings-skeleton-heading" />
+              <SkeletonBlock className="settings-skeleton-line" />
+              <SkeletonBlock className="settings-skeleton-line short" />
+            </section>
+          ))}
         </div>
       </main>
     );

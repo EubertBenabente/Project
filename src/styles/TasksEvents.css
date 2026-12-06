@@ -565,17 +565,13 @@
   background: rgba(10,25,45,0.5);
   z-index: 200;
   display: flex;
-  align-items: flex-end;   /* slide up from bottom like mobile sheet */
+  align-items: center;
   justify-content: center;
-}
-/* On desktop, center it */
-@media (min-width: 601px) {
-  .te-overlay { align-items: center; }
 }
 
 .te-modal {
   background: #fff;
-  border-radius: 20px 20px 0 0;
+  border-radius: 20px;
   width: 100%;
   max-width: 540px;
   max-height: calc(100svh - 16px);
@@ -590,6 +586,12 @@
     border-radius: 20px;
     padding: 28px 32px;
     animation: fadeIn 0.18s ease;
+  }
+}
+@media (max-width: 600px) {
+  .te-modal {
+    width: calc(100% - 32px);
+    box-sizing: border-box;
   }
 }
 @keyframes slideUp {
@@ -640,20 +642,6 @@
 .te-choose-option-text strong { display: block; font-size: 14px; color: #1d3547; }
 .te-choose-option-text span   { font-size: 12px; color: #8fa0b0; }
 .te-choose-option-arrow { margin-left: auto; color: #c0d4e8; font-size: 18px; }
-.te-choose-cancel {
-  width: 100%;
-  margin-top: 4px;
-  padding: 12px;
-  border: 0;
-  background: none;
-  color: #6b7f90;
-  font-size: 14px;
-  cursor: pointer;
-  border-radius: 10px;
-  transition: background 0.12s;
-}
-.te-choose-cancel:hover { background: #f4f7fa; }
-
 /* Form modal */
 .te-form-title {
   font-size: 11px;

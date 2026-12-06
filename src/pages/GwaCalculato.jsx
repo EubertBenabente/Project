@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   getGwaRecords,
@@ -10,6 +10,9 @@ import { parseGwaDocument } from "../utils/parseGwaDocument.js";
 import { readStudyText } from "../utils/readStudyText.js";
 import "../styles/gwa.css";
 import { useFeedback } from "../components/feedback-context.js";
+import SkeletonBlock from "../components/SkeletonBlock.jsx";
+import { ModalCloseButton } from "../components/ModalControls.jsx";
+import "../styles/modal-system.css";
 
 function GraduationCap() {
   return (
@@ -186,6 +189,8 @@ export default function GwaCalculato() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [importingGrades, setImportingGrades] = useState(false);
+  const recordsLoadedRef = useRef(false);
+  const recordsLoadStartedRef = useRef(false);
 
   const totalUnits = subjects.reduce(
     (total, subject) => total + Number(subject.units),
@@ -202,7 +207,9 @@ export default function GwaCalculato() {
 
   async function loadRecords() {
     try {
-      setLoading(true);
+      if (!recordsLoadedRef.current) {
+        setLoading(true);
+      }
       setError("");
 
       let savedRecords = [];
@@ -232,11 +239,15 @@ export default function GwaCalculato() {
       setError(err.message || "Unable to load GWA records.");
       feedback.error(err.message || "Unable to load GWA records.");
     } finally {
+      recordsLoadedRef.current = true;
       setLoading(false);
     }
   }
 
   useEffect(() => {
+    if (recordsLoadStartedRef.current) return;
+
+    recordsLoadStartedRef.current = true;
     loadRecords();
   }, []);
 
@@ -880,8 +891,16 @@ export default function GwaCalculato() {
       )}
 
       {loading ? (
-        <section className="gwa-empty">
-          <p>Loading your GWA records...</p>
+        <section className="gwa-skeleton skwela-skeleton skwela-skeleton-panel" role="status" aria-busy="true" aria-label="Loading your GWA records">
+          <SkeletonBlock className="gwa-skeleton-title" />
+          {[0, 1, 2, 3].map((row) => (
+            <div className="gwa-skeleton-row" key={row}>
+              <SkeletonBlock className="gwa-skeleton-cell" />
+              <SkeletonBlock className="gwa-skeleton-cell" />
+              <SkeletonBlock className="gwa-skeleton-cell" />
+              <SkeletonBlock className="gwa-skeleton-cell" />
+            </div>
+          ))}
         </section>
       ) : subjects.length === 0 ? (
         <section className="gwa-empty" aria-label="No subjects added">
@@ -963,7 +982,7 @@ export default function GwaCalculato() {
 
       {formOpen && entryScreen === "choose" && (
         <div
-          className="gwa-modal-overlay"
+          className="gwa-modal-overlay skwela-modal-overlay"
           onClick={(event) => {
             if (
               event.target === event.currentTarget &&
@@ -975,7 +994,7 @@ export default function GwaCalculato() {
           }}
         >
           <section
-            className="gwa-modal gwa-workflow-picker"
+            className="gwa-modal gwa-workflow-picker skwela-modal-panel"
             role="dialog"
             aria-modal="true"
             aria-labelledby="gwa-workflow-title"
@@ -988,13 +1007,7 @@ export default function GwaCalculato() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={closeForm}
-              >
-                ×
-              </button>
+              <ModalCloseButton onClick={closeForm} />
             </header>
 
             <div className="gwa-workflow-options">
@@ -1003,7 +1016,7 @@ export default function GwaCalculato() {
                 className="gwa-workflow-option gwa-workflow-option--upload"
                 onClick={openUploadWorkflow}
               >
-                <span className="gwa-workflow-icon" aria-hidden="true">
+                <span className="gwa-workflow-icon skwela-modal-option-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none">
                     <path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" />
                   </svg>
@@ -1028,7 +1041,7 @@ export default function GwaCalculato() {
                 className="gwa-workflow-option gwa-workflow-option--manual"
                 onClick={() => openManualWorkflow()}
               >
-                <span className="gwa-workflow-icon" aria-hidden="true">
+                <span className="gwa-workflow-icon skwela-modal-option-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none">
                     <path d="m4 16.5-.8 4.3 4.3-.8L19.8 7.7a2.1 2.1 0 0 0-3-3L4 16.5Z" />
                     <path d="m14.8 6.7 3 3" />
@@ -1048,19 +1061,20 @@ export default function GwaCalculato() {
                 </span>
               </button>
             </div>
+
           </section>
         </div>
       )}
 
       {formOpen && entryScreen !== "choose" && (
         <div
-          className="gwa-modal-overlay"
+          className="gwa-modal-overlay skwela-modal-overlay"
           onClick={(event) => {
             if (event.target === event.currentTarget) closeForm();
           }}
         >
           <form
-            className="gwa-modal gwa-calculator-modal"
+            className="gwa-modal gwa-calculator-modal skwela-modal-panel"
             role="dialog"
             aria-modal="true"
             onSubmit={
@@ -1096,6 +1110,10 @@ export default function GwaCalculato() {
                   <span aria-hidden="true">←</span> Back
                 </button>
               </div>
+              <ModalCloseButton
+                onClick={closeForm}
+                disabled={saving || importingGrades}
+              />
             </header>
 
             {entryScreen === "upload" && (
@@ -1328,6 +1346,7 @@ export default function GwaCalculato() {
                 </button>
               </div>
             )}
+
           </form>
         </div>
       )}

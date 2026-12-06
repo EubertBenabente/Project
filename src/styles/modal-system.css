@@ -1,0 +1,192 @@
+.skwela-modal-overlay.skwela-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 16px;
+  background: rgb(9 24 42 / 52%);
+  backdrop-filter: none;
+  animation: none;
+}
+
+.skwela-modal-overlay > .skwela-modal-panel.skwela-modal-panel {
+  position: relative;
+  box-sizing: border-box;
+  width: min(620px, 100%);
+  max-height: calc(100svh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-color, #e2eaf2);
+  border-radius: 20px;
+  padding: 24px;
+  color: var(--text-primary, #18334a);
+  background: var(--surface-raised, #fff);
+  box-shadow: 0 20px 56px rgb(3 24 48 / 18%);
+  animation: none;
+}
+
+.skwela-modal-panel :is(
+  .study-quiz-header,
+  .study-reviewer-header,
+  .study-generate-header,
+  .gwa-workflow-header,
+  .gwa-calculator-header
+) {
+  padding-right: 44px;
+}
+
+.skwela-modal-panel .gwa-calculator-header {
+  position: static;
+}
+
+.skwela-modal-panel.gwa-workflow-picker .gwa-workflow-header {
+  justify-content: center;
+  padding-right: 0;
+  text-align: center;
+}
+
+.skwela-modal-panel.gwa-workflow-picker .gwa-workflow-header > div {
+  width: 100%;
+}
+
+.skwela-modal-panel.gwa-workflow-picker .gwa-workflow-header h2 {
+  color: #793de5;
+}
+
+.skwela-modal-panel.gwa-workflow-picker .gwa-workflow-header p {
+  margin: 0;
+  text-align: center;
+}
+
+.skwela-modal-close {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--border-color, #e2eaf2);
+  border-radius: 11px;
+  color: var(--text-secondary, #71859a);
+  background: var(--surface-muted, #f5f8fc);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.skwela-modal-close svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.skwela-modal-close:hover:not(:disabled) {
+  border-color: var(--accent-color, #0878d1);
+  color: var(--accent-color, #0878d1);
+  background: var(--accent-soft, #eaf5fd);
+}
+
+.skwela-modal-panel .skwela-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.skwela-modal-actions > * {
+  flex: 1 1 auto;
+}
+
+.skwela-modal-panel .skwela-modal-option-icon {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--accent-color, #0878d1);
+  background: var(--accent-soft, #eaf5fd);
+}
+
+.skwela-modal-option-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.skwela-modal-inline-icon {
+  display: grid;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  color: var(--accent-color, #0878d1);
+}
+
+.skwela-modal-inline-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.skwela-modal-actions > :is(
+  .study-quiz-generate,
+  .study-reviewer-next,
+  .study-generate-finish
+) {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.skwela-modal-close:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent-color, #0878d1) 38%, transparent);
+  outline-offset: 2px;
+}
+
+.skwela-modal-close:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.skwela-modal-close:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+@media (max-width: 600px) {
+  .skwela-modal-overlay.skwela-modal-overlay {
+    padding: 12px;
+  }
+
+  .skwela-modal-overlay > .skwela-modal-panel.skwela-modal-panel {
+    width: 100%;
+    max-height: calc(100svh - 24px);
+    padding: 22px 18px;
+    border-radius: 18px;
+  }
+
+  .skwela-modal-panel .skwela-modal-actions {
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skwela-modal-close {
+    transition: none;
+  }
+}
