@@ -1,9 +1,14 @@
 import "../styles/loadingPage.css";
 import owlLogo from "../assets/owl-logo.png";
 
-export default function LoadingPage() {
+export default function LoadingPage({ exiting = false }) {
   return (
-    <main className="loading-page" role="status" aria-label="Loading Eskwela Ta">
+    <main
+      className={`loading-page${exiting ? " is-exiting" : ""}`}
+      role="status"
+      aria-label="Loading Eskwela Ta"
+      aria-hidden={exiting}
+    >
       <div className="loading-page-brand">
         <div className="loading-page-logo-wrap">
           <span className="loading-page-splash" aria-hidden="true" />

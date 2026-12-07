@@ -487,20 +487,6 @@ export default function Setup() {
       <section className="setup-card" aria-label="Skwela setup">
         <div className="setup-wizard-main">
           <header className="setup-wizard-header">
-            {step > 0 ? (
-              <button
-                type="button"
-                className="setup-wizard-back"
-                onClick={goBack}
-                aria-label="Go back one step"
-              >
-                <span aria-hidden="true">←</span>
-                <span>Back</span>
-              </button>
-            ) : (
-              <span className="setup-wizard-back-spacer" aria-hidden="true" />
-            )}
-
             <div className="setup-wizard-progress">
               <div className="setup-wizard-progress-copy">
                 <span>

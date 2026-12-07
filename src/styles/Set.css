@@ -36,41 +36,16 @@ html[data-theme="dark"] .setup-page {
 
 .setup-wizard-header {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
   box-sizing: border-box;
   min-height: 78px;
   padding: 16px 38px 10px;
 }
 
-.setup-wizard-back,
-.setup-wizard-back-spacer {
-  width: 74px;
-  min-height: 36px;
-}
-
-.setup-wizard-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.setup-wizard-back span:first-child {
-  font-size: 19px;
-  line-height: 1;
-}
-
 .setup-wizard-progress {
-  min-width: 0;
+  width: min(100%, 420px);
+  justify-self: center;
 }
 
 .setup-wizard-progress-copy {
@@ -578,7 +553,6 @@ html[data-theme="dark"] .setup-page {
   opacity: 0.7;
 }
 
-.setup-wizard-back:focus-visible,
 .setup-wizard-choice-list button:focus-visible,
 .setup-wizard-toggle-card:focus-visible,
 .setup-wizard-minute-options button:focus-visible,
@@ -633,20 +607,8 @@ html[data-theme="dark"] .setup-page {
   }
 
   .setup-wizard-header {
-    grid-template-columns: 58px minmax(0, 1fr);
-    gap: 9px;
     min-height: 64px;
     padding: 10px 20px 6px;
-  }
-
-  .setup-wizard-back,
-  .setup-wizard-back-spacer {
-    width: 58px;
-  }
-
-  .setup-wizard-back {
-    gap: 5px;
-    font-size: 11px;
   }
 
   .setup-wizard-progress-copy {

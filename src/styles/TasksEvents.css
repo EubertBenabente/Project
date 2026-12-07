@@ -100,7 +100,11 @@
   transition: background 0.15s;
 }
 .te-hero-btn:hover { background: rgba(255,255,255,0.25); }
-.te-hero-btn > svg { width: var(--app-header-icon-size); height: var(--app-header-icon-size); }
+.te-hero-btn > svg {
+  width: var(--app-header-icon-size);
+  height: var(--app-header-icon-size);
+  fill: currentColor;
+}
 .te-classroom-btn > svg { width: var(--app-header-icon-size); height: var(--app-header-icon-size); }
 
 .te-classroom-overlay {
@@ -171,8 +175,9 @@
   font-size: 15px;
 }
 
-.te-classroom-warning p {
+.te-classroom-dialog .te-classroom-warning p {
   margin: 0;
+  color: #000;
   font-size: 10px;
   line-height: 1.35;
 }

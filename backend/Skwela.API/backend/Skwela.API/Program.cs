@@ -1,6 +1,6 @@
 
-using System.Net.Security;
-using System.Security.Authentication;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -54,12 +54,15 @@ builder.Services.AddDataProtection()
 builder.Services.AddControllers();
 
 // ==========================================
-// HTTP CLIENTS
+// GENERAL HTTP CLIENT
 // ==========================================
 
 builder.Services.AddHttpClient();
 
-// OpenRouter HTTP Client
+// ==========================================
+// OPENROUTER HTTP CLIENT
+// ==========================================
+
 builder.Services
     .AddHttpClient("OpenRouterStudy", client =>
     {
@@ -70,32 +73,84 @@ builder.Services
         client.Timeout = TimeSpan.FromMinutes(3);
 
         client.DefaultRequestHeaders.Add(
+            "HTTP-Referer",
+            "http://localhost:5173"
+        );
+
+        client.DefaultRequestHeaders.Add(
             "X-Title",
             "Skwela"
+        );
+
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(
+            "Skwela/1.0"
         );
     })
     .ConfigurePrimaryHttpMessageHandler(() =>
         new SocketsHttpHandler
         {
-            SslOptions = new SslClientAuthenticationOptions
-            {
-                EnabledSslProtocols = SslProtocols.Tls12
-            },
+            AutomaticDecompression =
+                DecompressionMethods.GZip |
+                DecompressionMethods.Deflate |
+                DecompressionMethods.Brotli,
 
             PooledConnectionLifetime =
                 TimeSpan.FromMinutes(2),
 
             ConnectTimeout =
-                TimeSpan.FromSeconds(30)
+                TimeSpan.FromSeconds(30),
+
+            ConnectCallback = async (
+                context,
+                cancellationToken
+            ) =>
+            {
+                var socket = new Socket(
+                    SocketType.Stream,
+                    ProtocolType.Tcp
+                )
+                {
+                    NoDelay = true
+                };
+
+                try
+                {
+                    var endpoint = new IPEndPoint(
+                        IPAddress.Parse("104.18.2.115"),
+                        context.DnsEndPoint.Port
+                    );
+
+                    await socket.ConnectAsync(
+                        endpoint,
+                        cancellationToken
+                    );
+
+                    return new NetworkStream(
+                        socket,
+                        ownsSocket: true
+                    );
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            }
         });
 
-// Gemini Study HTTP Client
+// ==========================================
+// GEMINI STUDY HTTP CLIENT
+// ==========================================
+
 builder.Services.AddHttpClient("GeminiStudy", client =>
 {
     client.Timeout = TimeSpan.FromMinutes(3);
 });
 
-// Gemini Schedule HTTP Client
+// ==========================================
+// GEMINI SCHEDULE HTTP CLIENT
+// ==========================================
+
 builder.Services.AddHttpClient("GeminiSchedule", client =>
 {
     client.Timeout = TimeSpan.FromMinutes(3);
@@ -238,8 +293,6 @@ if (app.Environment.IsDevelopment())
 
 app.UseRouting();
 
-// CORS must run before authentication
-// so preflight OPTIONS requests are handled correctly.
 app.UseCors("ReactPolicy");
 
 app.UseAuthentication();

@@ -1,6 +1,8 @@
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Skwela.API.Services;
+using System.Text.Json;
 
 namespace Skwela.API.Controllers
 {
@@ -20,7 +22,7 @@ namespace Skwela.API.Controllers
         [HttpPost("extract")]
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> ExtractSchedule(
-            IFormFile file,
+            IFormFile? file,
             CancellationToken cancellationToken)
         {
             try
@@ -29,6 +31,7 @@ namespace Skwela.API.Controllers
                 {
                     return BadRequest(new
                     {
+                        success = false,
                         message = "Please upload a schedule file."
                     });
                 }
@@ -39,28 +42,48 @@ namespace Skwela.API.Controllers
                         cancellationToken
                     );
 
+                using JsonDocument document =
+                    JsonDocument.Parse(extractedSchedule);
+
+                JsonElement data =
+                    document.RootElement.Clone();
+
+                if (!data.TryGetProperty(
+                    "schedules",
+                    out JsonElement schedules) ||
+                    schedules.ValueKind != JsonValueKind.Array ||
+                    schedules.GetArrayLength() == 0)
+                {
+                    return BadRequest(new
+                    {
+                        success = false,
+                        message = "No schedule entries were extracted."
+                    });
+                }
+
                 return Ok(new
                 {
+                    success = true,
                     message = "Schedule extracted successfully.",
-                    data = System.Text.Json.JsonDocument.Parse(
-                        extractedSchedule
-                    ).RootElement
+                    data
                 });
             }
             catch (ArgumentException ex)
             {
                 return BadRequest(new
                 {
+                    success = false,
                     message = ex.Message
                 });
             }
-                    catch (Exception ex)
+            catch (Exception ex)
             {
                 Console.WriteLine("SCHEDULE AI ERROR:");
-                Console.WriteLine(ex.ToString());
+                Console.WriteLine(ex);
 
                 return StatusCode(500, new
                 {
+                    success = false,
                     message = "An unexpected error occurred while extracting the schedule.",
                     details = ex.Message
                 });

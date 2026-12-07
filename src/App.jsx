@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Routes,
   Route,
@@ -59,6 +58,28 @@ function getStartupPath() {
   return hasValidAppSession() ? "/homepage" : "/setup";
 }
 
+function getStoredTheme() {
+  const user = getStoredUser();
+
+  try {
+    let setup = {};
+
+    if (user?.id) {
+      setup = JSON.parse(
+        localStorage.getItem(`skwela_${user.id}_setup`) || "{}"
+      );
+    } else if (hasGuestSession()) {
+      setup = JSON.parse(
+        localStorage.getItem("skwela_setup_guest") || "{}"
+      );
+    }
+
+    return setup?.theme === "Dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
 function AppAccessRoute() {
   return hasValidAppSession()
     ? <Outlet />
@@ -73,7 +94,7 @@ function AuthEntryRoute({ children }) {
     : <Navigate to="/" replace />;
 }
 
-function PersistentAppPages() {
+function PersistentAppPages({ onStartupReady, onThemeChange }) {
   const location = useLocation();
 
   const currentPage =
@@ -99,7 +120,11 @@ function PersistentAppPages() {
           animate={false}
           className="persistent-app-page"
         >
-          <Homepage />
+          <Homepage
+            onStartupReady={
+              currentPage === "homepage" ? onStartupReady : undefined
+            }
+          />
         </PageTransition>
       )}
 
@@ -108,14 +133,50 @@ function PersistentAppPages() {
           active={currentPage === "settings"}
           className="persistent-app-page"
         >
-          <Settings />
+          <Settings
+            onStartupReady={
+              currentPage === "settings" ? onStartupReady : undefined
+            }
+            onThemeChange={onThemeChange}
+          />
         </PageTransition>
       )}
     </>
   );
 }
 
-function AppRoutes() {
+function AppRoutes({ onStartupReady, onThemeChange }) {
+  const location = useLocation();
+
+  useEffect(() => {
+    const pathname = location.pathname;
+    const appDataRoute =
+      (pathname === "/homepage" || pathname === "/settings") &&
+      hasValidAppSession();
+    const redirectsToAnotherRoute =
+      pathname === "/" ||
+      pathname === "/dashboard" ||
+      pathname === "/register" ||
+      (pathname === "/setup" && hasValidAppSession()) ||
+      ((pathname === "/login" || pathname === "/signup") &&
+        location.state?.authEntry !== true) ||
+      ![
+        "/",
+        "/setup",
+        "/signup",
+        "/register",
+        "/login",
+        "/reset-password",
+        "/homepage",
+        "/settings",
+        "/dashboard",
+      ].includes(pathname);
+
+    if (!appDataRoute && !redirectsToAnotherRoute) {
+      onStartupReady();
+    }
+  }, [location.pathname, location.state, onStartupReady]);
+
   return (
     <Routes>
       <Route
@@ -161,7 +222,12 @@ function AppRoutes() {
       />
 
       <Route element={<AppAccessRoute />}>
-        <Route element={<PersistentAppPages />}>
+        <Route element={
+          <PersistentAppPages
+            onStartupReady={onStartupReady}
+            onThemeChange={onThemeChange}
+          />
+        }>
           <Route path="/homepage" element={null} />
           <Route path="/settings" element={null} />
         </Route>
@@ -182,10 +248,41 @@ function AppRoutes() {
 
 export default function App() {
   const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const [isPageInitializationComplete, setIsPageInitializationComplete] =
+    useState(false);
+  const [hasMinimumLoadingTimeElapsed, setHasMinimumLoadingTimeElapsed] =
+    useState(false);
+  const [isLoadingPageVisible, setIsLoadingPageVisible] = useState(true);
+
+  const [appTheme, setAppTheme] = useState(getStoredTheme);
+
+  const markPageInitializationComplete = useCallback(() => {
+    setIsPageInitializationComplete(true);
+  }, []);
+
+  const handleThemeChange = useCallback((nextTheme) => {
+    const normalizedTheme =
+      nextTheme === "Dark" || nextTheme === "dark" ? "dark" : "light";
+
+    setAppTheme(normalizedTheme);
+    document.documentElement.dataset.theme = normalizedTheme;
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = appTheme;
+  }, [appTheme]);
+
+  useEffect(() => {
+    const timeoutId = setTimeout(
+      () => setHasMinimumLoadingTimeElapsed(true),
+      2500
+    );
+
+    return () => clearTimeout(timeoutId);
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
-    let timeoutId;
 
     async function verifyAuthentication() {
       sessionStorage.removeItem("skwela_logout_transition");
@@ -201,13 +298,6 @@ export default function App() {
 
         return;
       }
-
-      // Prevent the application from being stuck indefinitely.
-      timeoutId = setTimeout(() => {
-        if (isMounted) {
-          setIsAuthChecking(false);
-        }
-      }, 10000);
 
       try {
         const data = await getUserProfile();
@@ -235,8 +325,6 @@ export default function App() {
 
         console.error("Authentication verification failed:", error);
       } finally {
-        clearTimeout(timeoutId);
-
         if (isMounted) {
           setIsAuthChecking(false);
         }
@@ -247,40 +335,41 @@ export default function App() {
 
     return () => {
       isMounted = false;
-      clearTimeout(timeoutId);
     };
   }, []);
 
   useEffect(() => {
-    const user = getStoredUser();
-    let theme = "light";
+    if (isAuthChecking) return;
 
-    try {
-      let setup = {};
-
-      if (user?.id) {
-        setup = JSON.parse(
-          localStorage.getItem(`skwela_${user.id}_setup`) || "{}"
-        );
-      } else if (hasGuestSession()) {
-        setup = JSON.parse(
-          localStorage.getItem("skwela_setup_guest") || "{}"
-        );
-      }
-
-      if (setup.theme === "Dark") {
-        theme = "dark";
-      }
-    } catch {
-      theme = "light";
-    }
-
-    document.documentElement.dataset.theme = theme;
+    setAppTheme(getStoredTheme());
   }, [isAuthChecking]);
 
-  if (isAuthChecking) {
-    return <LoadingPage />;
-  }
+  const isStartupInitializationComplete =
+    !isAuthChecking &&
+    isPageInitializationComplete &&
+    hasMinimumLoadingTimeElapsed;
 
-  return <AppRoutes />;
+  useEffect(() => {
+    if (!isStartupInitializationComplete) {
+      return undefined;
+    }
+
+    const timeoutId = setTimeout(() => setIsLoadingPageVisible(false), 400);
+
+    return () => clearTimeout(timeoutId);
+  }, [isStartupInitializationComplete]);
+
+  return (
+    <>
+      {!isAuthChecking && (
+        <AppRoutes
+          onStartupReady={markPageInitializationComplete}
+          onThemeChange={handleThemeChange}
+        />
+      )}
+      {isLoadingPageVisible && (
+        <LoadingPage exiting={isStartupInitializationComplete} />
+      )}
+    </>
+  );
 }

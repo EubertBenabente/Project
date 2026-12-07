@@ -1,6 +1,9 @@
 @import url("https://fonts.googleapis.com/css2?family=Itim&display=swap");
 
 .loading-page {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
   min-height: 100svh;
   display: grid;
   place-items: center;
@@ -10,6 +13,20 @@
   background-size: cover;
   color: #fff;
   font-family: Itim, cursive;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 400ms ease,
+    visibility 0s linear;
+}
+
+.loading-page.is-exiting {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 400ms ease,
+    visibility 0s linear 400ms;
 }
 
 .loading-page-brand {
@@ -174,5 +191,10 @@
   .loading-page-dots span {
     animation-duration: 1ms;
     animation-delay: 0ms;
+  }
+
+  .loading-page,
+  .loading-page.is-exiting {
+    transition-duration: 1ms;
   }
 }

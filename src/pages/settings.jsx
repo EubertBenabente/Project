@@ -98,7 +98,7 @@ function SettingsIcon({ type }) {
   );
 }
 
-export default function Settings() {
+export default function Settings({ onStartupReady, onThemeChange }) {
   const navigate = useNavigate();
   const feedback = useFeedback();
 
@@ -242,8 +242,10 @@ export default function Settings() {
   }, [feedback, navigate]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme.toLowerCase();
-  }, [theme]);
+    if (!accountLoading) {
+      onStartupReady?.();
+    }
+  }, [accountLoading, onStartupReady]);
 
   function savePreferences(next) {
     if (!userId) {
@@ -259,6 +261,10 @@ export default function Settings() {
       localStorage.setItem(storageKey, JSON.stringify(next));
 
       setPreferences(next);
+
+      if (next.theme && next.theme !== preferences.theme) {
+        onThemeChange?.(next.theme);
+      }
     } catch (error) {
       feedback.error(error.message || "Could not save your preferences.");
     }

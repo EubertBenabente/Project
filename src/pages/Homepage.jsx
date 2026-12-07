@@ -426,7 +426,7 @@ function AccountLoadingSkeleton() {
    Homepage
    ============================================================ */
 
-export default function Homepage() {
+export default function Homepage({ onStartupReady }) {
   const navigate = useNavigate()
   const location = useLocation()
   const feedback = useFeedback()
@@ -606,6 +606,12 @@ export default function Homepage() {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (!accountLoading) {
+      onStartupReady?.();
+    }
+  }, [accountLoading, onStartupReady])
 
   const displayName =
     user?.fullName?.trim() ||
@@ -892,17 +898,27 @@ export default function Homepage() {
         )
       }
 
-      const extractedSchedules = result.data?.schedules
+      const extractedSchedules = result.data?.schedules;
 
-      if (
-        !Array.isArray(extractedSchedules) ||
-        extractedSchedules.length === 0
-      ) {
-        throw new Error(
-          'Gemini could not find any schedule entries in this file.'
-        )
-      }
+console.log("RAW API RESPONSE:", result);
+console.log("EXTRACTED SCHEDULES:", extractedSchedules);
 
+if (!Array.isArray(extractedSchedules)) {
+  throw new Error(
+    "Invalid API response. The schedules property is missing or is not an array."
+  );
+}
+
+console.table(
+  extractedSchedules.map((item) => ({
+    day: item.day,
+    subject: item.subject,
+    startTime: item.startTime,
+    endTime: item.endTime,
+    room: item.room,
+    instructor: item.instructor,
+  }))
+);
       const dayMap = {
         Monday: 0,
         Tuesday: 1,

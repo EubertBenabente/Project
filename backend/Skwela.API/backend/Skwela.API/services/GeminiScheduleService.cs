@@ -1,5 +1,6 @@
 
 using Microsoft.AspNetCore.Http;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -16,9 +17,23 @@ namespace Skwela.API.Services
 
         private const int MaxAttempts = 2;
 
+        private static readonly string[] AllowedTypes =
+        {
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "application/pdf"
+        };
+
+        private static readonly JsonSerializerOptions JsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            WriteIndented = false
+        };
+
         public GeminiScheduleService(
-            IHttpClientFactory httpClientFactory,
-            IConfiguration configuration)
+            IHttpClientFactory httpClientFactory)
         {
             _httpClientFactory = httpClientFactory;
         }
@@ -36,23 +51,14 @@ namespace Skwela.API.Services
                     "File size must not exceed 10 MB.");
 
             string mimeType =
-                file.ContentType.ToLowerInvariant();
+                (file.ContentType ?? "").ToLowerInvariant();
 
-            string[] allowedTypes =
-            {
-                "image/jpeg",
-                "image/png",
-                "image/webp",
-                "application/pdf"
-            };
-
-            if (!allowedTypes.Contains(mimeType))
+            if (!AllowedTypes.Contains(mimeType))
                 throw new ArgumentException(
                     "Only JPG, PNG, WEBP, and PDF files are supported.");
 
             string? apiKey =
-                Environment.GetEnvironmentVariable(
-                    "OPENROUTER_API_KEY");
+                Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
 
             if (string.IsNullOrWhiteSpace(apiKey))
                 throw new InvalidOperationException(
@@ -65,96 +71,13 @@ namespace Skwela.API.Services
                 cancellationToken);
 
             string base64File =
-                Convert.ToBase64String(
-                    memoryStream.ToArray());
+                Convert.ToBase64String(memoryStream.ToArray());
 
-            string prompt = """
-                Analyze the uploaded class schedule carefully.
+            object filePart = CreateFilePart(
+                mimeType,
+                base64File,
+                file.FileName);
 
-                Extract every visible class schedule entry.
-
-                Identify:
-                - Day of the week
-                - Subject or course name
-                - Start time
-                - End time
-                - Room
-                - Instructor
-
-                RULES:
-                1. Extract only information visible in the uploaded file.
-                2. Do not invent or assume missing information.
-                3. Use Monday, Tuesday, Wednesday, Thursday,
-                   Friday, Saturday, or Sunday for days.
-                4. Use 24-hour time format HH:mm.
-                5. If information is missing or unreadable,
-                   use an empty string.
-                6. Include every visible schedule entry.
-                7. Do not combine different subjects.
-                8. Do not duplicate schedule entries.
-                9. Check the schedule carefully before responding.
-                10. Return valid JSON only.
-                11. Do not include explanations or Markdown.
-
-                RETURN THIS JSON STRUCTURE:
-
-                {
-                  "schedules": [
-                    {
-                      "day": "Monday",
-                      "subject": "Database Management",
-                      "startTime": "08:00",
-                      "endTime": "10:00",
-                      "room": "Lab 1",
-                      "instructor": "Instructor Name"
-                    }
-                  ]
-                }
-                """;
-
-            object filePart;
-
-            if (mimeType == "application/pdf")
-            {
-                filePart = new
-                {
-                    type = "file",
-                    file = new
-                    {
-                        filename =
-                            string.IsNullOrWhiteSpace(file.FileName)
-                                ? "schedule.pdf"
-                                : file.FileName,
-
-                        file_data =
-                            $"data:{mimeType};base64,{base64File}"
-                    }
-                };
-            }
-            else
-            {
-                filePart = new
-                {
-                    type = "image_url",
-                    image_url = new
-                    {
-                        url =
-                            $"data:{mimeType};base64,{base64File}"
-                    }
-                };
-            }
-
-            var userContent = new object[]
-            {
-                new
-                {
-                    type = "text",
-                    text = prompt
-                },
-                filePart
-            };
-
-            // FIXED: ALWAYS SEND AN ARRAY, NEVER NULL
             object[] plugins =
                 mimeType == "application/pdf"
                     ? new object[]
@@ -170,6 +93,275 @@ namespace Skwela.API.Services
                     }
                     : Array.Empty<object>();
 
+            string extractionPrompt = """
+                Extract every class from this weekly timetable.
+
+                IMPORTANT: Treat the timetable as a grid of rectangular cells.
+                Do not estimate class duration from where the text appears.
+
+                GRID ANALYSIS:
+                1. Identify the weekday columns and the horizontal time rows.
+                2. Read the time labels in the leftmost TIME column from top to bottom.
+                3. For each weekday, inspect the horizontal border lines inside that
+                   weekday column independently.
+                4. A class cell starts at its top horizontal border and ends at its
+                   bottom horizontal border. Map those borders to the time labels
+                   on the left.
+                5. A cell spanning multiple hourly rows with no internal horizontal
+                   border is ONE class entry covering the entire span.
+                6. A horizontal border inside a weekday column creates a new cell.
+                   Output separate entries on each side of that border, even when
+                   the subject, instructor, and room are identical.
+                7. Do not merge adjacent cells just because their text is similar.
+                8. Do not split a merged cell into hourly entries.
+                9. Empty cells are free time and must not produce entries.
+                10. Do not let a border in one weekday column determine the cell
+                    boundaries of another weekday column.
+
+                TIME RULES:
+                - Return every time in 24-hour HH:mm format.
+                - The timetable's morning rows use 07:00 through 12:00.
+                - Rows after 12:00 are afternoon times. Interpret 1:00 as 13:00,
+                  2:00 as 14:00, 3:00 as 15:00, 4:00 as 16:00, and 5:00 as 17:00.
+                - The start time is the time at the cell's top border.
+                - The end time is the time at the cell's bottom border.
+                - Never use the position of the subject text to determine time.
+                - End time must be later than start time.
+
+                CELL CONTENT:
+                - Extract day, subject, startTime, endTime, room, and instructor.
+                - Associate all text inside a cell with that cell.
+                - Preserve the subject, instructor, and room spelling as shown.
+                - If a field is unreadable, return an empty string for that field.
+                - Do not invent missing information.
+
+                REQUIRED SECOND-PASS AUDIT BEFORE YOU ANSWER:
+                - Review every weekday column again from top to bottom.
+                - Compare each returned start and end time against the actual cell
+                  borders and the left time labels.
+                - Check that every visible class cell appears exactly once.
+                - Check that two cells separated by a horizontal border remain
+                  separate entries.
+                - Check that a tall merged cell remains one entry.
+                - Check that no class has been extended into a neighboring cell
+                  or an empty period.
+                - Check that entries on the same day do not overlap unless the
+                  source clearly shows a genuine overlap.
+                - Correct any mistake found during this audit before returning.
+
+                Return JSON only. Do not include Markdown or explanations.
+
+                Use exactly this structure:
+                {
+                  "schedules": [
+                    {
+                      "day": "Monday",
+                      "subject": "PC-315L",
+                      "startTime": "07:00",
+                      "endTime": "11:00",
+                      "room": "CL3",
+                      "instructor": "Abrigana, W"
+                    }
+                  ]
+                }
+                """;
+
+            string systemPrompt =
+                "You are Skwela's timetable cell-reading engine. " +
+                "Use visible grid borders, not text positions, to determine time spans. " +
+                "Treat every weekday column independently. " +
+                "Preserve merged cells as one entry and separately bordered cells as separate entries. " +
+                "Audit all entries against the image before returning valid JSON.";
+
+            var client =
+                _httpClientFactory.CreateClient("OpenRouterStudy");
+
+            string firstResponse =
+                await SendOpenRouterRequestAsync(
+                    client,
+                    apiKey,
+                    systemPrompt,
+                    new object[]
+                    {
+                        new
+                        {
+                            type = "text",
+                            text = extractionPrompt
+                        },
+                        filePart
+                    },
+                    plugins,
+                    cancellationToken);
+
+            ScheduleResult result =
+                ParseScheduleResponse(firstResponse);
+
+            NormalizeTimes(result);
+
+            List<string> conflicts =
+                FindOverlappingEntries(result);
+
+            if (conflicts.Count > 0)
+            {
+                string correctionPrompt =
+                    BuildCorrectionPrompt(
+                        result,
+                        conflicts);
+
+                string correctedResponse =
+                    await SendOpenRouterRequestAsync(
+                        client,
+                        apiKey,
+                        systemPrompt,
+                        new object[]
+                        {
+                            new
+                            {
+                                type = "text",
+                                text = correctionPrompt
+                            },
+                            filePart
+                        },
+                        plugins,
+                        cancellationToken);
+
+                result =
+                    ParseScheduleResponse(correctedResponse);
+
+                NormalizeTimes(result);
+
+                conflicts =
+                    FindOverlappingEntries(result);
+
+                if (conflicts.Count > 0)
+                {
+                    throw new InvalidOperationException(
+                        "The AI could not resolve conflicting class times. " +
+                        "Please upload a clearer timetable image. Conflicts: " +
+                        string.Join(" | ", conflicts));
+                }
+            }
+
+            ValidateEntries(result);
+
+            // IMPORTANT:
+            // Convert C# PascalCase properties into camelCase JSON.
+            // This matches Homepage.jsx: result.data.schedules
+
+            return JsonSerializer.Serialize(
+                result,
+                JsonOptions);
+        }
+
+        // ==========================================
+        // FILE CONTENT
+        // ==========================================
+
+        private static object CreateFilePart(
+            string mimeType,
+            string base64File,
+            string fileName)
+        {
+            if (mimeType == "application/pdf")
+            {
+                return new
+                {
+                    type = "file",
+                    file = new
+                    {
+                        filename = string.IsNullOrWhiteSpace(fileName)
+                            ? "schedule.pdf"
+                            : fileName,
+
+                        file_data =
+                            $"data:{mimeType};base64,{base64File}"
+                    }
+                };
+            }
+
+            return new
+            {
+                type = "image_url",
+                image_url = new
+                {
+                    url =
+                        $"data:{mimeType};base64,{base64File}"
+                }
+            };
+        }
+
+        // ==========================================
+        // CORRECTION PROMPT
+        // ==========================================
+
+        private static string BuildCorrectionPrompt(
+            ScheduleResult result,
+            List<string> conflicts)
+        {
+            string currentJson =
+                JsonSerializer.Serialize(result, JsonOptions);
+
+            string conflictText =
+                string.Join(
+                    "\n",
+                    conflicts.Select(x => "- " + x));
+
+            return $$"""
+                Re-examine the attached original timetable image or PDF.
+                The previous extraction contains conflicting time ranges.
+
+                CONFLICTS FOUND:
+                {{conflictText}}
+
+                PREVIOUS EXTRACTED JSON:
+                {{currentJson}}
+
+                Correct the schedule by reading the actual horizontal cell borders
+                in the original timetable. Do not simply shorten or move a class
+                to make the overlap disappear. Use the top and bottom borders of
+                each cell and the time labels in the left TIME column.
+
+                Important:
+                - Analyze each weekday column independently.
+                - A border between two cells means two separate entries.
+                - A merged cell without an internal border is one continuous entry.
+                - Do not merge separate cells with the same subject.
+                - Use 24-hour HH:mm times.
+                - Convert afternoon 1:00 to 13:00, 2:00 to 14:00,
+                  3:00 to 15:00, 4:00 to 16:00, and 5:00 to 17:00.
+                - Keep all correct entries from the previous result.
+                - Fix only values that do not match the original grid.
+                - Return every visible class exactly once.
+                - Do not invent information.
+
+                Return valid JSON only using this exact structure:
+                {
+                  "schedules": [
+                    {
+                      "day": "Monday",
+                      "subject": "PC-315L",
+                      "startTime": "07:00",
+                      "endTime": "11:00",
+                      "room": "CL3",
+                      "instructor": "Abrigana, W"
+                    }
+                  ]
+                }
+                """;
+        }
+
+        // ==========================================
+        // OPENROUTER REQUEST
+        // ==========================================
+
+        private async Task<string> SendOpenRouterRequestAsync(
+            HttpClient client,
+            string apiKey,
+            string systemPrompt,
+            object[] userContent,
+            object[] plugins,
+            CancellationToken cancellationToken)
+        {
             var requestBody = new
             {
                 model = Model,
@@ -179,13 +371,7 @@ namespace Skwela.API.Services
                     new
                     {
                         role = "system",
-                        content =
-                            "You are Skwela's AI Schedule Assistant. " +
-                            "Read uploaded class schedules accurately. " +
-                            "Extract all visible schedule entries. " +
-                            "Do not invent missing information. " +
-                            "Return valid JSON immediately. " +
-                            "Do not include reasoning or Markdown."
+                        content = systemPrompt
                     },
                     new
                     {
@@ -209,11 +395,6 @@ namespace Skwela.API.Services
 
                 plugins
             };
-
-            // REUSE THE EXISTING OPENROUTER HTTP CLIENT
-            var client =
-                _httpClientFactory.CreateClient(
-                    "OpenRouterStudy");
 
             for (int attempt = 1;
                  attempt <= MaxAttempts;
@@ -248,11 +429,10 @@ namespace Skwela.API.Services
 
                     if (response.IsSuccessStatusCode)
                     {
-                        return ExtractScheduleResponse(
+                        return ExtractMessageContent(
                             responseContent);
                     }
 
-                    // HANDLE RATE LIMIT
                     if (response.StatusCode ==
                         HttpStatusCode.TooManyRequests)
                     {
@@ -266,7 +446,6 @@ namespace Skwela.API.Services
                             "OpenRouter request limit reached. Please wait before trying again.");
                     }
 
-                    // HANDLE TEMPORARY SERVER ERRORS
                     bool temporaryError =
                         response.StatusCode ==
                             HttpStatusCode.InternalServerError ||
@@ -280,14 +459,8 @@ namespace Skwela.API.Services
                     if (temporaryError &&
                         attempt < MaxAttempts)
                     {
-                        TimeSpan delay =
-                            TimeSpan.FromSeconds(3);
-
-                        Console.WriteLine(
-                            $"OpenRouter temporary error. Attempt {attempt}/{MaxAttempts}. Retrying in {delay.TotalSeconds} seconds.");
-
                         await Task.Delay(
-                            delay,
+                            TimeSpan.FromSeconds(3),
                             cancellationToken);
 
                         continue;
@@ -309,23 +482,23 @@ namespace Skwela.API.Services
                 catch (TaskCanceledException)
                     when (!cancellationToken.IsCancellationRequested)
                 {
+                    Console.WriteLine(
+                        "OpenRouter request timed out.");
+
                     throw new TimeoutException(
                         "Schedule extraction took too long. Please try again.");
                 }
                 catch (HttpRequestException ex)
                 {
+                    Console.WriteLine(
+                        $"OpenRouter HTTP connection error. Attempt {attempt}/{MaxAttempts}: {ex}");
+
                     if (attempt >= MaxAttempts)
                     {
-                        Console.WriteLine(
-                            $"OpenRouter connection failed: {ex.Message}");
-
                         throw new InvalidOperationException(
-                            "Could not connect to OpenRouter. Please try again later.",
+                            "Could not connect to OpenRouter. Check your network connection and try again.",
                             ex);
                     }
-
-                    Console.WriteLine(
-                        $"OpenRouter connection error. Attempt {attempt}/{MaxAttempts}: {ex.Message}");
 
                     await Task.Delay(
                         TimeSpan.FromSeconds(3),
@@ -337,8 +510,11 @@ namespace Skwela.API.Services
                 "Schedule extraction failed after multiple attempts. Please try again.");
         }
 
-        // EXTRACT API ERROR MESSAGE
-        private static string GetErrorMessage(
+        // ==========================================
+        // PARSE SCHEDULE RESPONSE
+        // ==========================================
+
+        private static ScheduleResult ParseScheduleResponse(
             string responseContent)
         {
             try
@@ -346,31 +522,45 @@ namespace Skwela.API.Services
                 using var document =
                     JsonDocument.Parse(responseContent);
 
-                if (document.RootElement.TryGetProperty(
-                    "error",
-                    out var error))
+                JsonElement root =
+                    document.RootElement;
+
+                if (!root.TryGetProperty(
+                    "schedules",
+                    out JsonElement schedules) ||
+                    schedules.ValueKind != JsonValueKind.Array)
                 {
-                    if (error.TryGetProperty(
-                        "message",
-                        out var message))
-                    {
-                        return message.GetString() ??
-                            "Unknown OpenRouter API error.";
-                    }
-
-                    return error.GetRawText();
+                    throw new InvalidOperationException(
+                        "The extracted schedule has an invalid format.");
                 }
-            }
-            catch (JsonException)
-            {
-                // Ignore invalid JSON.
-            }
 
-            return responseContent;
+                ScheduleResult? result =
+                    JsonSerializer.Deserialize<ScheduleResult>(
+                        root.GetRawText(),
+                        JsonOptions);
+
+                if (result?.Schedules == null)
+                {
+                    throw new InvalidOperationException(
+                        "The AI returned an empty schedule response.");
+                }
+
+                return result;
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException(
+                    $"OpenRouter returned invalid schedule JSON: {ex.Message}. " +
+                    responseContent[
+                        ..Math.Min(responseContent.Length, 2000)]);
+            }
         }
 
-        // EXTRACT OPENROUTER RESPONSE
-        private static string ExtractScheduleResponse(
+        // ==========================================
+        // EXTRACT MESSAGE CONTENT
+        // ==========================================
+
+        private static string ExtractMessageContent(
             string responseContent)
         {
             try
@@ -378,11 +568,10 @@ namespace Skwela.API.Services
                 using var responseJson =
                     JsonDocument.Parse(responseContent);
 
-                var root = responseJson.RootElement;
+                JsonElement root =
+                    responseJson.RootElement;
 
-                if (root.TryGetProperty(
-                    "error",
-                    out var error))
+                if (root.TryGetProperty("error", out _))
                 {
                     throw new InvalidOperationException(
                         "OpenRouter error: " +
@@ -391,38 +580,32 @@ namespace Skwela.API.Services
 
                 if (!root.TryGetProperty(
                     "choices",
-                    out var choices) ||
+                    out JsonElement choices) ||
                     choices.ValueKind != JsonValueKind.Array ||
                     choices.GetArrayLength() == 0)
                 {
                     throw new InvalidOperationException(
                         "OpenRouter did not return a schedule. Response: " +
-                        responseContent[..Math.Min(
-                            responseContent.Length, 2000)]);
+                        responseContent[
+                            ..Math.Min(responseContent.Length, 2000)]);
                 }
 
-                var choice = choices[0];
+                JsonElement choice =
+                    choices[0];
 
-                string finishReason = "unknown";
-
-                if (choice.TryGetProperty(
-                    "finish_reason",
-                    out var finish))
-                {
-                    finishReason = finish.ToString();
-                }
+                string finishReason =
+                    choice.TryGetProperty(
+                        "finish_reason",
+                        out var finish)
+                        ? finish.ToString()
+                        : "unknown";
 
                 if (!choice.TryGetProperty(
                     "message",
-                    out var message))
-                {
-                    throw new InvalidOperationException(
-                        "OpenRouter returned no message.");
-                }
-
-                if (!message.TryGetProperty(
-                    "content",
-                    out var content) ||
+                    out JsonElement message) ||
+                    !message.TryGetProperty(
+                        "content",
+                        out JsonElement content) ||
                     content.ValueKind == JsonValueKind.Null)
                 {
                     throw new InvalidOperationException(
@@ -440,15 +623,19 @@ namespace Skwela.API.Services
                 {
                     var parts = new List<string>();
 
-                    foreach (var part in content.EnumerateArray())
+                    foreach (JsonElement part in
+                        content.EnumerateArray())
                     {
-                        if (part.ValueKind == JsonValueKind.Object &&
+                        if (part.ValueKind ==
+                                JsonValueKind.Object &&
                             part.TryGetProperty(
                                 "text",
-                                out var text) &&
-                            text.ValueKind == JsonValueKind.String)
+                                out JsonElement text) &&
+                            text.ValueKind ==
+                                JsonValueKind.String)
                         {
-                            parts.Add(text.GetString() ?? "");
+                            parts.Add(
+                                text.GetString() ?? "");
                         }
                     }
 
@@ -467,8 +654,8 @@ namespace Skwela.API.Services
                         $"OpenRouter returned empty schedule data. Finish reason: {finishReason}.");
                 }
 
-                // REMOVE POSSIBLE MARKDOWN CODE FENCES
-                extractedText = extractedText.Trim();
+                extractedText =
+                    extractedText.Trim();
 
                 if (extractedText.StartsWith("```"))
                 {
@@ -491,32 +678,310 @@ namespace Skwela.API.Services
                     }
                 }
 
-                extractedText = extractedText.Trim();
-
-                using var extractedJson =
-                    JsonDocument.Parse(extractedText);
-
-                var scheduleRoot =
-                    extractedJson.RootElement;
-
-                if (!scheduleRoot.TryGetProperty(
-                    "schedules",
-                    out var schedules) ||
-                    schedules.ValueKind != JsonValueKind.Array)
-                {
-                    throw new InvalidOperationException(
-                        "The extracted schedule has an invalid format.");
-                }
-
-                return scheduleRoot.GetRawText();
+                return extractedText.Trim();
             }
             catch (JsonException ex)
             {
                 throw new InvalidOperationException(
-                    $"OpenRouter returned invalid schedule JSON. Details: {ex.Message}. Response: " +
-                    responseContent[..Math.Min(
-                        responseContent.Length, 2000)]);
+                    $"OpenRouter returned an invalid response: {ex.Message}. " +
+                    responseContent[
+                        ..Math.Min(responseContent.Length, 2000)]);
             }
+        }
+
+        // ==========================================
+        // NORMALIZE TIMES
+        // ==========================================
+
+        private static void NormalizeTimes(
+            ScheduleResult result)
+        {
+            foreach (ScheduleEntry entry in result.Schedules)
+            {
+                entry.Day =
+                    (entry.Day ?? "").Trim();
+
+                entry.Subject =
+                    (entry.Subject ?? "").Trim();
+
+                entry.Room =
+                    (entry.Room ?? "").Trim();
+
+                entry.Instructor =
+                    (entry.Instructor ?? "").Trim();
+
+                entry.StartTime =
+                    NormalizeTime(entry.StartTime);
+
+                entry.EndTime =
+                    NormalizeTime(entry.EndTime);
+            }
+        }
+
+        private static string NormalizeTime(
+            string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return "";
+
+            string input =
+                value.Trim().ToUpperInvariant()
+                    .Replace(".", "")
+                    .Replace(" ", "");
+
+            bool isPm =
+                input.EndsWith(
+                    "PM",
+                    StringComparison.Ordinal);
+
+            bool isAm =
+                input.EndsWith(
+                    "AM",
+                    StringComparison.Ordinal);
+
+            input = input
+                .Replace("AM", "")
+                .Replace("PM", "");
+
+            string[] formats =
+            {
+                "H:mm",
+                "HH:mm",
+                "h:mm",
+                "hh:mm",
+                "H",
+                "HH",
+                "h",
+                "hh"
+            };
+
+            if (!DateTime.TryParseExact(
+                input,
+                formats,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateTime parsed))
+            {
+                return "";
+            }
+
+            int hour =
+                parsed.Hour;
+
+            if (isPm && hour < 12)
+            {
+                hour += 12;
+            }
+            else if (isAm && hour == 12)
+            {
+                hour = 0;
+            }
+            else if (!isAm &&
+                     !isPm &&
+                     hour >= 1 &&
+                     hour <= 5)
+            {
+                hour += 12;
+            }
+
+            return $"{hour:00}:{parsed.Minute:00}";
+        }
+
+        // ==========================================
+        // VALIDATE SCHEDULE ENTRIES
+        // ==========================================
+
+        private static void ValidateEntries(
+            ScheduleResult result)
+        {
+            string[] validDays =
+            {
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday",
+                "Sunday"
+            };
+
+            if (result.Schedules.Count == 0)
+            {
+                throw new InvalidOperationException(
+                    "The AI did not detect any classes in the uploaded timetable.");
+            }
+
+            foreach (ScheduleEntry entry in result.Schedules)
+            {
+                if (string.IsNullOrWhiteSpace(entry.Day) ||
+                    !validDays.Contains(
+                        entry.Day,
+                        StringComparer.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        $"The AI returned an invalid weekday: '{entry.Day}'.");
+                }
+
+                if (!TimeSpan.TryParseExact(
+                    entry.StartTime,
+                    @"hh\:mm",
+                    CultureInfo.InvariantCulture,
+                    out TimeSpan start) ||
+                    !TimeSpan.TryParseExact(
+                    entry.EndTime,
+                    @"hh\:mm",
+                    CultureInfo.InvariantCulture,
+                    out TimeSpan end))
+                {
+                    throw new InvalidOperationException(
+                        $"The AI returned an invalid time for {entry.Subject} on {entry.Day}.");
+                }
+
+                if (end <= start)
+                {
+                    throw new InvalidOperationException(
+                        $"The end time must be later than the start time for {entry.Subject} on {entry.Day}.");
+                }
+
+                if (string.IsNullOrWhiteSpace(entry.Subject))
+                {
+                    throw new InvalidOperationException(
+                        $"The AI returned a class without a subject on {entry.Day}.");
+                }
+            }
+        }
+
+        // ==========================================
+        // FIND OVERLAPPING ENTRIES
+        // ==========================================
+
+        private static List<string> FindOverlappingEntries(
+            ScheduleResult result)
+        {
+            var conflicts = new List<string>();
+
+            var groupedEntries = result.Schedules
+                .Where(x =>
+                    !string.IsNullOrWhiteSpace(x.Day) &&
+                    TimeSpan.TryParseExact(
+                        x.StartTime,
+                        @"hh\:mm",
+                        CultureInfo.InvariantCulture,
+                        out _) &&
+                    TimeSpan.TryParseExact(
+                        x.EndTime,
+                        @"hh\:mm",
+                        CultureInfo.InvariantCulture,
+                        out _))
+                .GroupBy(
+                    x => x.Day,
+                    StringComparer.OrdinalIgnoreCase);
+
+            foreach (var dayGroup in groupedEntries)
+            {
+                var entries = dayGroup
+                    .OrderBy(x => TimeSpan.ParseExact(
+                        x.StartTime,
+                        @"hh\:mm",
+                        CultureInfo.InvariantCulture))
+                    .ToList();
+
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    TimeSpan currentEnd =
+                        TimeSpan.ParseExact(
+                            entries[i].EndTime,
+                            @"hh\:mm",
+                            CultureInfo.InvariantCulture);
+
+                    for (int j = i + 1;
+                         j < entries.Count;
+                         j++)
+                    {
+                        TimeSpan nextStart =
+                            TimeSpan.ParseExact(
+                                entries[j].StartTime,
+                                @"hh\:mm",
+                                CultureInfo.InvariantCulture);
+
+                        if (nextStart >= currentEnd)
+                            break;
+
+                        conflicts.Add(
+                            $"{dayGroup.Key}: {entries[i].Subject} " +
+                            $"{entries[i].StartTime}-{entries[i].EndTime} overlaps " +
+                            $"{entries[j].Subject} " +
+                            $"{entries[j].StartTime}-{entries[j].EndTime}");
+                    }
+                }
+            }
+
+            return conflicts;
+        }
+
+        // ==========================================
+        // API ERROR MESSAGE
+        // ==========================================
+
+        private static string GetErrorMessage(
+            string responseContent)
+        {
+            try
+            {
+                using var document =
+                    JsonDocument.Parse(responseContent);
+
+                if (document.RootElement.TryGetProperty(
+                    "error",
+                    out JsonElement error))
+                {
+                    if (error.ValueKind ==
+                            JsonValueKind.Object &&
+                        error.TryGetProperty(
+                            "message",
+                            out JsonElement message))
+                    {
+                        return message.GetString() ??
+                            "Unknown OpenRouter API error.";
+                    }
+
+                    return error.GetRawText();
+                }
+            }
+            catch (JsonException)
+            {
+                // The API response was not JSON.
+            }
+
+            return responseContent;
+        }
+
+        // ==========================================
+        // SCHEDULE MODELS
+        // ==========================================
+
+        private sealed class ScheduleResult
+        {
+            public List<ScheduleEntry> Schedules
+            {
+                get;
+                set;
+            } = new();
+        }
+
+        private sealed class ScheduleEntry
+        {
+            public string Day { get; set; } = "";
+
+            public string Subject { get; set; } = "";
+
+            public string StartTime { get; set; } = "";
+
+            public string EndTime { get; set; } = "";
+
+            public string Room { get; set; } = "";
+
+            public string Instructor { get; set; } = "";
         }
     }
 }

@@ -8,11 +8,63 @@ import { useFeedback } from "../components/feedback-context.js";
 import SkeletonBlock from "../components/SkeletonBlock.jsx";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+const DAY_NAMES = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
+
 const START_HOUR = 7;
 const END_HOUR = 17;
 const GRID_DURATION = (END_HOUR - START_HOUR) * 60;
-const COLORS = ["blue", "green", "purple", "yellow", "red"];
+
+const SUBJECT_COLORS = [
+  { background: "#2563EB", text: "#FFFFFF" },
+  { background: "#16A34A", text: "#FFFFFF" },
+  { background: "#DB2777", text: "#FFFFFF" },
+  { background: "#D97706", text: "#FFFFFF" },
+  { background: "#7C3AED", text: "#FFFFFF" },
+  { background: "#0D9488", text: "#FFFFFF" },
+  { background: "#EA580C", text: "#FFFFFF" },
+  { background: "#4F46E5", text: "#FFFFFF" },
+  { background: "#DC2626", text: "#FFFFFF" },
+  { background: "#65A30D", text: "#FFFFFF" },
+  { background: "#0891B2", text: "#FFFFFF" },
+  { background: "#9333EA", text: "#FFFFFF" },
+];
+
+function normalizeSubject(subject) {
+  return String(subject || "").trim().toLowerCase();
+}
+
+function getSubjectColor(subject, classes = []) {
+  const normalizedSubject = normalizeSubject(subject);
+
+  if (!normalizedSubject) {
+    return SUBJECT_COLORS[0];
+  }
+
+  const subjects = [
+    ...new Set(
+      classes
+        .map((item) => normalizeSubject(item.name))
+        .filter(Boolean)
+    ),
+  ].sort();
+
+  const subjectIndex = subjects.indexOf(normalizedSubject);
+
+  if (subjectIndex === -1) {
+    return SUBJECT_COLORS[0];
+  }
+
+  return SUBJECT_COLORS[subjectIndex % SUBJECT_COLORS.length];
+}
 
 function getOrCreateGuestId() {
   let guestId = localStorage.getItem("skwela_guest_id");
@@ -54,6 +106,7 @@ function timeToMinutes(time) {
 function formatTime(time) {
   const [hours, minutes] = time.split(":").map(Number);
   const suffix = hours >= 12 ? "PM" : "AM";
+
   return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${suffix}`;
 }
 
@@ -67,6 +120,7 @@ function classOnDate(item, date) {
 
 function drawSchedulePreview(canvas, headerImage, classes, dayCount) {
   const width = 1000;
+
   const headerHeight = Math.round(
     width * headerImage.naturalHeight / headerImage.naturalWidth
   );
@@ -89,19 +143,21 @@ function drawSchedulePreview(canvas, headerImage, classes, dayCount) {
     throw new Error("Could not create the schedule image canvas.");
   }
 
-  context.fillStyle = "#fff";
+  context.fillStyle = "#FFFFFF";
   context.fillRect(0, 0, width, height);
+
   context.drawImage(headerImage, 0, 0, width, headerHeight);
 
   const columnWidth = (tableWidth - timeWidth) / dayCount;
 
-  context.fillStyle = "#e6e8e9";
+  context.fillStyle = "#E6E8E9";
   context.fillRect(tableX, gridTop, timeWidth, headerRowHeight);
 
-  context.fillStyle = "#292d30";
+  context.fillStyle = "#292D30";
   context.font = "700 18px system-ui, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
+
   context.fillText(
     "TIME",
     tableX + timeWidth / 2,
@@ -111,21 +167,26 @@ function drawSchedulePreview(canvas, headerImage, classes, dayCount) {
   DAYS.slice(0, dayCount).forEach((day, index) => {
     const x = tableX + timeWidth + index * columnWidth;
 
-    context.fillStyle = "#0876d1";
+    context.fillStyle = "#0876D1";
     context.fillRect(x, gridTop, columnWidth, headerRowHeight);
 
-    context.fillStyle = "#081e31";
+    context.fillStyle = "#FFFFFF";
     context.font = "600 18px system-ui, sans-serif";
-    context.fillText(day, x + columnWidth / 2, gridTop + headerRowHeight / 2);
+
+    context.fillText(
+      day,
+      x + columnWidth / 2,
+      gridTop + headerRowHeight / 2
+    );
   });
 
   for (let hour = 0; hour <= END_HOUR - START_HOUR; hour += 1) {
     const y = gridTop + headerRowHeight + hour * hourHeight;
 
-    context.fillStyle = "#f8f8f8";
+    context.fillStyle = "#F8F8F8";
     context.fillRect(tableX, y, timeWidth, hourHeight);
 
-    context.fillStyle = "#fff";
+    context.fillStyle = "#FFFFFF";
     context.fillRect(
       tableX + timeWidth,
       y,
@@ -133,16 +194,17 @@ function drawSchedulePreview(canvas, headerImage, classes, dayCount) {
       hourHeight
     );
 
-    context.strokeStyle = "#d5dce1";
+    context.strokeStyle = "#D5DCE1";
     context.lineWidth = 1;
     context.beginPath();
     context.moveTo(tableX, y);
     context.lineTo(tableX + tableWidth, y);
     context.stroke();
 
-    context.fillStyle = "#3a4045";
+    context.fillStyle = "#3A4045";
     context.font = "14px system-ui, sans-serif";
     context.textAlign = "left";
+
     context.fillText(
       formatHour(START_HOUR + hour),
       tableX + 6,
@@ -153,14 +215,15 @@ function drawSchedulePreview(canvas, headerImage, classes, dayCount) {
   for (let column = 0; column <= dayCount; column += 1) {
     const x = tableX + timeWidth + column * columnWidth;
 
-    context.strokeStyle = "#d5dce1";
+    context.strokeStyle = "#D5DCE1";
     context.beginPath();
     context.moveTo(x, gridTop);
     context.lineTo(x, gridTop + headerRowHeight + gridHeight);
     context.stroke();
   }
 
-  context.strokeStyle = "#d5dce1";
+  context.strokeStyle = "#D5DCE1";
+
   context.strokeRect(
     tableX,
     gridTop,
@@ -168,71 +231,64 @@ function drawSchedulePreview(canvas, headerImage, classes, dayCount) {
     headerRowHeight + gridHeight
   );
 
-  const colors = {
-    blue: "#4269e8",
-    green: "#35cf40",
-    purple: "#ce36d6",
-    yellow: "#f3c928",
-    red: "#f21e23",
-  };
-
   const fontSize = dayCount > 5 ? 14 : 17;
   const lineHeight = fontSize * 1.25;
 
-  classes.filter((item) => item.day < dayCount).forEach((item) => {
-    const x = tableX + timeWidth + item.day * columnWidth + 6;
+  classes
+    .filter((item) => item.day < dayCount)
+    .forEach((item) => {
+      const x = tableX + timeWidth + item.day * columnWidth + 6;
 
-    const y =
-      gridTop +
-      headerRowHeight +
-      ((timeToMinutes(item.start) - START_HOUR * 60) / 60) *
-        hourHeight +
-      4;
+      const y =
+        gridTop +
+        headerRowHeight +
+        ((timeToMinutes(item.start) - START_HOUR * 60) / 60) *
+          hourHeight +
+        4;
 
-    const cardWidth = columnWidth - 12;
+      const cardWidth = columnWidth - 12;
 
-    const cardHeight =
-      ((timeToMinutes(item.end) - timeToMinutes(item.start)) / 60) *
-        hourHeight -
-      8;
+      const cardHeight =
+        ((timeToMinutes(item.end) - timeToMinutes(item.start)) / 60) *
+          hourHeight -
+        8;
 
-    context.save();
-    context.shadowColor = "rgba(20, 32, 45, 0.24)";
-    context.shadowBlur = 8;
-    context.shadowOffsetY = 3;
-    context.fillStyle = colors[item.color] || colors.blue;
+      const subjectColor = getSubjectColor(item.name, classes);
 
-    context.beginPath();
-    context.roundRect(x, y, cardWidth, cardHeight, 14);
-    context.fill();
-    context.restore();
+      context.fillStyle = subjectColor.background;
+      context.fillRect(x, y, cardWidth, cardHeight);
 
-    const details = [item.name, item.instructor, item.room].filter(Boolean);
+      const details = [
+        item.name,
+        item.instructor,
+        item.room,
+      ].filter(Boolean);
 
-    const visibleDetails = details.slice(
-      0,
-      Math.max(1, Math.floor((cardHeight - 12) / lineHeight))
-    );
-
-    const firstLineY =
-      y + cardHeight / 2 -
-      ((visibleDetails.length - 1) * lineHeight) / 2;
-
-    context.fillStyle = "#fff";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-
-    visibleDetails.forEach((detail, index) => {
-      context.font = `${index === 0 ? "700" : "500"} ${fontSize}px system-ui, sans-serif`;
-
-      context.fillText(
-        detail,
-        x + cardWidth / 2,
-        firstLineY + index * lineHeight,
-        cardWidth - 10
+      const visibleDetails = details.slice(
+        0,
+        Math.max(1, Math.floor((cardHeight - 12) / lineHeight))
       );
+
+      const firstLineY =
+        y +
+        cardHeight / 2 -
+        ((visibleDetails.length - 1) * lineHeight) / 2;
+
+      context.fillStyle = subjectColor.text;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+
+      visibleDetails.forEach((detail, index) => {
+        context.font = `${index === 0 ? "700" : "500"} ${fontSize}px system-ui, sans-serif`;
+
+        context.fillText(
+          detail,
+          x + cardWidth / 2,
+          firstLineY + index * lineHeight,
+          cardWidth - 10
+        );
+      });
     });
-  });
 }
 
 function Schedule({
@@ -254,6 +310,7 @@ function Schedule({
       classes: readClasses(id),
     };
   });
+
   const [userId, setUserId] = useState(initialSchedule?.userId ?? null);
   const [isGuest, setIsGuest] = useState(initialSchedule?.isGuest ?? false);
   const [accountLoading, setAccountLoading] = useState(!initialSchedule);
@@ -280,7 +337,10 @@ function Schedule({
   });
 
   useEffect(() => {
-    const scrollRoots = [document.documentElement, document.body];
+    const scrollRoots = [
+      document.documentElement,
+      document.body,
+    ];
 
     scrollRoots.forEach((root) => {
       root.classList.add("schedule-scrollbar-hidden");
@@ -293,7 +353,6 @@ function Schedule({
     };
   }, []);
 
-  // Load the guest schedule locally or the registered account schedule.
   useEffect(() => {
     if (initialSchedule) return undefined;
 
@@ -365,7 +424,6 @@ function Schedule({
     setClasses(readClasses(userId));
   }, [isActive, userId, accountLoading]);
 
-  // Generate the schedule image preview.
   useEffect(() => {
     if (!imagePreviewOpen || accountLoading || !userId) {
       return undefined;
@@ -433,7 +491,6 @@ function Schedule({
     userId,
   ]);
 
-  // Save classes using the current account's separate storage key.
   function persist(nextClasses) {
     if (!userId || accountLoading) {
       feedback.error("Your account is still loading. Please try again.");
@@ -525,7 +582,10 @@ function Schedule({
     if (!editMode || !userId || accountLoading) return;
 
     const startMinutes = timeToMinutes(start);
-    const endMinutes = Math.min(startMinutes + 60, END_HOUR * 60);
+    const endMinutes = Math.min(
+      startMinutes + 60,
+      END_HOUR * 60
+    );
 
     setDialog({
       id: null,
@@ -535,7 +595,6 @@ function Schedule({
       room: "",
       start,
       end: `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`,
-      color: "blue",
     });
 
     setError("");
@@ -559,7 +618,7 @@ function Schedule({
       room: String(form.get("room")).trim(),
       start: String(form.get("start")),
       end: String(form.get("end")),
-      color: String(form.get("color")),
+      color: "",
     };
 
     if (!item.name || !item.start || !item.end) {
@@ -612,7 +671,11 @@ function Schedule({
     (_, index) => START_HOUR + index
   );
 
-  const monthStart = new Date(month.getFullYear(), month.getMonth(), 1);
+  const monthStart = new Date(
+    month.getFullYear(),
+    month.getMonth(),
+    1
+  );
 
   const monthDays = new Date(
     month.getFullYear(),
@@ -629,15 +692,23 @@ function Schedule({
 
   if (accountLoading) {
     return (
-      <main className="schedule-page skwela-skeleton" aria-busy="true" aria-label="Loading your schedule">
+      <main
+        className="schedule-page skwela-skeleton"
+        aria-busy="true"
+        aria-label="Loading your schedule"
+      >
         <section className="schedule-board schedule-skeleton" role="status">
           <div className="schedule-skeleton-header">
             <SkeletonBlock className="schedule-skeleton-title" />
             <SkeletonBlock className="schedule-skeleton-action" />
           </div>
+
           <div className="schedule-skeleton-week">
             {Array.from({ length: 5 }, (_, day) => (
-              <div className="schedule-skeleton-day skwela-skeleton-panel" key={day}>
+              <div
+                className="schedule-skeleton-day skwela-skeleton-panel"
+                key={day}
+              >
                 <SkeletonBlock className="schedule-skeleton-title" />
                 <SkeletonBlock className="schedule-skeleton-class" />
                 <SkeletonBlock className="schedule-skeleton-class" />
@@ -728,7 +799,9 @@ function Schedule({
       <header className="schedule-banner">
         <div className="schedule-banner-top">
           <div className="schedule-heading">
-            <h1>{view === "weekly" ? "Weekly View" : "Monthly View"}</h1>
+            <h1>
+              {view === "weekly" ? "Weekly View" : "Monthly View"}
+            </h1>
 
             <button
               type="button"
@@ -754,7 +827,9 @@ function Schedule({
               type="button"
               disabled={!userId}
               className={`schedule-icon-button${editMode ? " selected" : ""}`}
-              aria-label={editMode ? "Stop editing schedule" : "Edit schedule"}
+              aria-label={
+                editMode ? "Stop editing schedule" : "Edit schedule"
+              }
               aria-pressed={editMode}
               title={editMode ? "Done editing" : "Edit schedule"}
               onClick={() => setEditMode((editing) => !editing)}
@@ -883,11 +958,16 @@ function Schedule({
                   className={`schedule-day-column${editMode ? " editing" : ""}`}
                   key={day}
                   onClick={(event) => {
-                    if (event.target !== event.currentTarget || !editMode) {
+                    if (
+                      event.target !== event.currentTarget ||
+                      !editMode
+                    ) {
                       return;
                     }
 
-                    const bounds = event.currentTarget.getBoundingClientRect();
+                    const bounds =
+                      event.currentTarget.getBoundingClientRect();
+
                     const minuteOffset = Math.max(
                       0,
                       event.clientY - bounds.top
@@ -916,14 +996,24 @@ function Schedule({
                           GRID_DURATION) *
                         100;
 
+                      const subjectColor = getSubjectColor(
+                        item.name,
+                        classes
+                      );
+
                       return (
                         <button
                           type="button"
                           key={item.id}
-                          className={`schedule-class-card ${item.color || "blue"}`}
+                          className="schedule-class-card"
                           style={{
                             top: `${top}%`,
                             height: `${height}%`,
+                            backgroundColor: subjectColor.background,
+                            color: subjectColor.text,
+                            border: "none",
+                            borderRadius: "0",
+                            boxShadow: "none",
                           }}
                           title={`${item.name}: ${formatTime(item.start)}–${formatTime(item.end)}${item.room ? `, ${item.room}` : ""}`}
                           onClick={(event) => {
@@ -989,23 +1079,27 @@ function Schedule({
             </div>
 
             <div className="schedule-month-grid">
-              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
-                (day) => (
-                  <div className="schedule-month-day-name" key={day}>
-                    {day}
-                  </div>
-                )
-              )}
+              {DAYS.map((day) => (
+                <div className="schedule-month-day-name" key={day}>
+                  {day}
+                </div>
+              ))}
 
               {monthCells.map((date, index) => {
                 const inMonth = date > 0 && date <= monthDays;
 
                 const cellDate = inMonth
-                  ? new Date(month.getFullYear(), month.getMonth(), date)
+                  ? new Date(
+                      month.getFullYear(),
+                      month.getMonth(),
+                      date
+                    )
                   : null;
 
                 const dayClasses = cellDate
-                  ? classes.filter((item) => classOnDate(item, cellDate))
+                  ? classes.filter((item) =>
+                      classOnDate(item, cellDate)
+                    )
                   : [];
 
                 return (
@@ -1015,14 +1109,28 @@ function Schedule({
                   >
                     {inMonth && <strong>{date}</strong>}
 
-                    {dayClasses.slice(0, 3).map((item) => (
-                      <span
-                        className={`schedule-month-class ${item.color || "blue"}`}
-                        key={item.id}
-                      >
-                        {item.name}
-                      </span>
-                    ))}
+                    {dayClasses.slice(0, 3).map((item) => {
+                      const subjectColor = getSubjectColor(
+                        item.name,
+                        classes
+                      );
+
+                      return (
+                        <span
+                          className="schedule-month-class"
+                          key={item.id}
+                          style={{
+                            backgroundColor: subjectColor.background,
+                            color: subjectColor.text,
+                            border: "none",
+                            borderRadius: "0",
+                            boxShadow: "none",
+                          }}
+                        >
+                          {item.name}
+                        </span>
+                      );
+                    })}
 
                     {dayClasses.length > 3 && (
                       <small>+{dayClasses.length - 3} more</small>
@@ -1058,19 +1166,26 @@ function Schedule({
               aria-modal="true"
               aria-labelledby="schedule-settings-title"
             >
-              <h2 id="schedule-settings-title">Schedule settings</h2>
+              <h2 id="schedule-settings-title">
+                Schedule settings
+              </h2>
 
               <label className="schedule-checkbox">
                 <input
                   type="checkbox"
                   checked={showWeekend}
-                  onChange={(event) => setShowWeekend(event.target.checked)}
+                  onChange={(event) =>
+                    setShowWeekend(event.target.checked)
+                  }
                 />
                 Show Saturday and Sunday in weekly view
               </label>
 
               <div className="schedule-dialog-actions">
-                <button type="button" onClick={() => setDialog(null)}>
+                <button
+                  type="button"
+                  onClick={() => setDialog(null)}
+                >
                   Done
                 </button>
               </div>
@@ -1089,29 +1204,16 @@ function Schedule({
                 />
               </label>
 
-              <div className="schedule-form-row">
-                <label>
-                  Day
-                  <select name="day" defaultValue={dialog.day}>
-                    {DAY_NAMES.map((day, index) => (
-                      <option value={index} key={day}>
-                        {day}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label>
-                  Color
-                  <select name="color" defaultValue={dialog.color}>
-                    {COLORS.map((color) => (
-                      <option value={color} key={color}>
-                        {color[0].toUpperCase() + color.slice(1)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+              <label>
+                Day
+                <select name="day" defaultValue={dialog.day}>
+                  {DAY_NAMES.map((day, index) => (
+                    <option value={index} key={day}>
+                      {day}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
               <div className="schedule-form-row">
                 <label>
@@ -1183,7 +1285,10 @@ function Schedule({
                   Cancel
                 </button>
 
-                <button className="schedule-save" type="submit">
+                <button
+                  className="schedule-save"
+                  type="submit"
+                >
                   Save class
                 </button>
               </div>

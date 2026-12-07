@@ -505,6 +505,10 @@ html[data-theme="dark"] .te-classroom-dialog :where(h1, h2, h3, label, p, span) 
   color: var(--text-primary);
 }
 
+html[data-theme="dark"] .te-classroom-dialog .te-classroom-warning p {
+  color: #000;
+}
+
 html[data-theme="dark"] .te-modal .te-choose-title,
 html[data-theme="dark"] .te-modal .te-form-title {
   color: #ffd18b;
@@ -1113,7 +1117,6 @@ html:not([data-theme="dark"]) :is(
   .schedule-image-back,
   .schedule-import-back,
   .settings-back,
-  .setup-wizard-back,
   .auth-back,
   .gwa-workflow-back,
   .gwa-calculator-header button,
