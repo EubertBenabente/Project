@@ -164,10 +164,10 @@ namespace Skwela.API.Controllers
                     );
                 }
 
-                var client = _httpClientFactory.CreateClient();
+                using var client = _httpClientFactory.CreateClient();
 
-                // Exchange authorization code for tokens
-                var tokenResponse = await client.PostAsync(
+                // Exchange authorization code for tokens.
+                using var tokenResponse = await client.PostAsync(
                     "https://oauth2.googleapis.com/token",
                     new FormUrlEncodedContent(
                         new Dictionary<string, string>
@@ -199,7 +199,18 @@ namespace Skwela.API.Controllers
                     );
                 }
 
-                // Get the selected Google account
+                // Require a newly issued refresh token.
+                // Do not reuse a refresh token from the previous OAuth client.
+                string refreshToken = tokenData.RefreshToken ?? string.Empty;
+
+                if (string.IsNullOrWhiteSpace(refreshToken))
+                {
+                    return Redirect(
+                        $"{FrontendUrl}/homepage?googleClassroom=missing_refresh_token"
+                    );
+                }
+
+                // Get the selected Google account.
                 client.DefaultRequestHeaders.Authorization =
                     new AuthenticationHeaderValue(
                         "Bearer",
@@ -228,44 +239,12 @@ namespace Skwela.API.Controllers
                     );
                 }
 
-                // Find only the connection belonging to this Skwela user
+                // Find the connection belonging to this Skwela user.
                 var connection = await _context
                     .GoogleClassroomConnections
                     .FirstOrDefaultAsync(g =>
                         g.UserId == stateData.UserId
                     );
-
-                string refreshToken = tokenData.RefreshToken ?? string.Empty;
-
-                // Reuse an existing refresh token only when the
-                // selected Google email matches the existing connection.
-                if (string.IsNullOrWhiteSpace(refreshToken) &&
-                    connection != null &&
-                    string.Equals(
-                        connection.GoogleEmail,
-                        profile.Email,
-                        StringComparison.OrdinalIgnoreCase
-                    ))
-                {
-                    try
-                    {
-                        refreshToken = _tokenProtection.Unprotect(
-                            connection.ProtectedRefreshToken
-                        );
-                    }
-                    catch
-                    {
-                        refreshToken = string.Empty;
-                    }
-                }
-
-                // Never reuse a refresh token from a different Google account.
-                if (string.IsNullOrWhiteSpace(refreshToken))
-                {
-                    return Redirect(
-                        $"{FrontendUrl}/homepage?googleClassroom=error"
-                    );
-                }
 
                 if (connection == null)
                 {
@@ -278,6 +257,7 @@ namespace Skwela.API.Controllers
                     _context.GoogleClassroomConnections.Add(connection);
                 }
 
+                // Save the newly issued tokens.
                 connection.GoogleEmail = profile.Email;
 
                 connection.ProtectedAccessToken =
@@ -293,6 +273,7 @@ namespace Skwela.API.Controllers
 
                 await _context.SaveChangesAsync();
 
+                // Clear this user's cached assignments.
                 _cache.Remove(
                     $"GoogleClassroom_Assignments_{stateData.UserId}"
                 );

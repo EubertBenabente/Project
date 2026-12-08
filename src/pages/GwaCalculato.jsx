@@ -321,12 +321,6 @@ export default function GwaCalculato() {
     setUploadError("");
   }
 
-  function backToOptions() {
-    setEntryScreen("choose");
-    setManualError("");
-    setUploadError("");
-  }
-
   function closeForm() {
     if (saving || importingGrades) return;
 
@@ -456,21 +450,6 @@ export default function GwaCalculato() {
       setUploadCalculatedGwa(null);
       setUploadError(err.message);
       feedback.warning(err.message || "Review the extracted grades.");
-    }
-  }
-
-  function calculateUploadedGrades(event) {
-    event.preventDefault();
-
-    try {
-      const { nextGwa } = calculateSubjects(uploadDraftSubjects);
-      setUploadCalculatedGwa(nextGwa);
-      setImportedSemesters(captureCurrentImportedSemester());
-      setUploadError("");
-      feedback.success("The uploaded grades have been calculated.");
-    } catch (err) {
-      setUploadError(err.message);
-      feedback.warning(err.message || "Check the extracted grades and try again.");
     }
   }
 
@@ -845,15 +824,23 @@ export default function GwaCalculato() {
   }
 
   function updateUploadedSubject(id, field, value) {
-    setUploadDraftSubjects((current) =>
-      current.map((subject) =>
+    setUploadDraftSubjects((current) => {
+      const nextSubjects = current.map((subject) =>
         subject.id === id
           ? { ...subject, [field]: value }
           : subject
-      )
-    );
+      );
 
-    setUploadCalculatedGwa(null);
+      try {
+        const { nextGwa } = calculateSubjects(nextSubjects);
+        setUploadCalculatedGwa(nextGwa);
+      } catch (err) {
+        setUploadCalculatedGwa(null);
+      }
+
+      return nextSubjects;
+    });
+
     setUploadError("");
   }
 
@@ -1079,7 +1066,7 @@ export default function GwaCalculato() {
             aria-modal="true"
             onSubmit={
               entryScreen === "upload"
-                ? calculateUploadedGrades
+                ? (event) => event.preventDefault()
                 : calculateGwa
             }
             aria-labelledby="gwa-form-title"
@@ -1099,17 +1086,6 @@ export default function GwaCalculato() {
                 </p>
               </div>
 
-              <div className="gwa-workflow-header-actions">
-                <button
-                  type="button"
-                  className="gwa-workflow-back"
-                  onClick={backToOptions}
-                  disabled={saving || importingGrades}
-                  aria-label="Back to grade entry options"
-                >
-                  <span aria-hidden="true">←</span> Back
-                </button>
-              </div>
               <ModalCloseButton
                 onClick={closeForm}
                 disabled={saving || importingGrades}
@@ -1215,7 +1191,6 @@ export default function GwaCalculato() {
                     onChange={(event) => {
                       if (entryScreen === "upload") {
                         setUploadSemester(event.target.value);
-                        setUploadCalculatedGwa(null);
                       } else {
                         setSemester(event.target.value);
                       }
@@ -1241,10 +1216,20 @@ export default function GwaCalculato() {
                 }
                 onRemove={(id) => {
                   if (entryScreen === "upload") {
-                    setUploadDraftSubjects((current) =>
-                      current.filter((subject) => subject.id !== id)
-                    );
-                    setUploadCalculatedGwa(null);
+                    setUploadDraftSubjects((current) => {
+                      const nextSubjects = current.filter(
+                        (subject) => subject.id !== id
+                      );
+
+                      try {
+                        const { nextGwa } = calculateSubjects(nextSubjects);
+                        setUploadCalculatedGwa(nextGwa);
+                      } catch {
+                        setUploadCalculatedGwa(null);
+                      }
+
+                      return nextSubjects;
+                    });
                   } else {
                     setDraftSubjects((current) =>
                       current.filter((subject) => subject.id !== id)
@@ -1309,13 +1294,15 @@ export default function GwaCalculato() {
                   </button>
                 )}
 
-                <button
-                  type="submit"
-                  className="gwa-calculate"
-                  disabled={importingGrades || saving}
-                >
-                  Calculate
-                </button>
+                {entryScreen === "manual" && (
+                  <button
+                    type="submit"
+                    className="gwa-calculate"
+                    disabled={importingGrades || saving}
+                  >
+                    Calculate
+                  </button>
+                )}
 
                 <button
                   type="button"

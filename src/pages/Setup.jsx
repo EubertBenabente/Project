@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import startImage from "../assets/start-transparent.png";
@@ -85,11 +86,16 @@ function getStoredUser() {
     return JSON.parse(localStorage.getItem("skwela_user") || "null");
   } catch (error) {
     console.error("Could not read the saved account.", error);
+
     try {
       localStorage.removeItem("skwela_user");
     } catch (removeError) {
-      console.error("Could not clear the invalid saved account.", removeError);
+      console.error(
+        "Could not clear the invalid saved account.",
+        removeError
+      );
     }
+
     return null;
   }
 }
@@ -123,48 +129,70 @@ function normalizeAnswers(source, defaultName) {
 
   return {
     ...defaults,
-    name: typeof value.name === "string" ? value.name : defaultName,
+
+    name:
+      typeof value.name === "string"
+        ? value.name
+        : defaultName,
+
     theme: value.theme === "Dark" ? "Dark" : "Light",
+
     scheduleChoice:
       value.scheduleChoice === "later" || value.schedule === "Later"
         ? "later"
         : "now",
+
     notifications:
       typeof value.notifications === "boolean"
         ? value.notifications
         : defaults.notifications,
+
     batteryAllowed:
       typeof value.batteryAllowed === "boolean"
         ? value.batteryAllowed
         : defaults.batteryAllowed,
+
     dndDisabled:
       typeof value.dndDisabled === "boolean"
         ? value.dndDisabled
         : defaults.dndDisabled,
+
     classReminder:
       typeof value.classReminder === "boolean"
         ? value.classReminder
         : defaults.classReminder,
+
     beforeClassReminder:
       typeof value.beforeClassReminder === "boolean"
         ? value.beforeClassReminder
         : defaults.beforeClassReminder,
+
     reminderMinutes:
-      Number.isInteger(reminderMinutes) && reminderMinutes >= 1 && reminderMinutes <= 180
+      Number.isInteger(reminderMinutes) &&
+      reminderMinutes >= 1 &&
+      reminderMinutes <= 180
         ? reminderMinutes
         : defaults.reminderMinutes,
+
     customMinutes:
       value.customMinutes === undefined || value.customMinutes === null
         ? ""
         : String(value.customMinutes),
+
     notificationStyle: ["Silent", "Normal", "Strong"].includes(
       value.notificationStyle
     )
       ? value.notificationStyle
       : defaults.notificationStyle,
-    volume: Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) : defaults.volume,
+
+    volume: Number.isFinite(volume)
+      ? Math.min(100, Math.max(0, volume))
+      : defaults.volume,
+
     widgets: Array.isArray(value.widgets)
-      ? value.widgets.filter((widget) => validWidgets.includes(widget))
+      ? value.widgets.filter((widget) =>
+          validWidgets.includes(widget)
+        )
       : defaults.widgets,
   };
 }
@@ -174,26 +202,32 @@ function readSetupDraft(storageKeys) {
     const savedSetup = JSON.parse(
       localStorage.getItem(storageKeys.setup) || "{}"
     );
+
     const savedDraft = JSON.parse(
       localStorage.getItem(storageKeys.draft) || "null"
     );
+
     const source = savedDraft?.answers || savedSetup;
     const savedStep = Number(savedDraft?.step);
 
     return {
       answers: normalizeAnswers(source, storageKeys.defaultName),
+
       step:
         Number.isInteger(savedStep) && savedStep >= 0
           ? Math.min(savedStep, steps.length - 1)
           : 0,
+
       error: "",
     };
   } catch (error) {
     console.error("Could not restore the setup draft.", error);
+
     return {
       answers: normalizeAnswers(null, storageKeys.defaultName),
       step: 0,
-      error: "We couldn't restore your previous answers. You can continue setup now.",
+      error:
+        "We couldn't restore your previous answers. You can continue setup now.",
     };
   }
 }
@@ -202,7 +236,11 @@ function getOrCreateGuestId() {
   let guestId = localStorage.getItem("skwela_guest_id");
 
   if (!guestId) {
-    guestId = `guest-${window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+    guestId = `guest-${
+      window.crypto?.randomUUID?.() ||
+      `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    }`;
+
     localStorage.setItem("skwela_guest_id", guestId);
   }
 
@@ -212,14 +250,20 @@ function getOrCreateGuestId() {
 export default function Setup() {
   const navigate = useNavigate();
   const feedback = useFeedback();
+
   const [storageKeys] = useState(getSetupStorageKeys);
-  const [initialDraft] = useState(() => readSetupDraft(storageKeys));
+  const [initialDraft] = useState(() =>
+    readSetupDraft(storageKeys)
+  );
+
   const [step, setStep] = useState(initialDraft.step);
   const [answers, setAnswers] = useState(initialDraft.answers);
+
   const [nameError, setNameError] = useState("");
   const [reminderError, setReminderError] = useState("");
   const [setupError, setSetupError] = useState("");
   const [draftError, setDraftError] = useState(initialDraft.error);
+
   const [isSaving, setIsSaving] = useState(false);
   const [isTestingAlert, setIsTestingAlert] = useState(false);
 
@@ -227,6 +271,7 @@ export default function Setup() {
   const draftWriteFailureRef = useRef(false);
   const audioContextRef = useRef(null);
   const previewTimeoutRef = useRef(null);
+
   const current = steps[step];
   const stepCount = steps.length - 1;
   const isSummary = current.field === "summary";
@@ -240,21 +285,31 @@ export default function Setup() {
           ? owl1Image
           : startImage;
 
+  // Apply selected theme.
   useEffect(() => {
-    document.documentElement.dataset.theme = answers.theme.toLowerCase();
+    document.documentElement.dataset.theme =
+      answers.theme.toLowerCase();
   }, [answers.theme]);
 
+  // Automatically save setup progress.
   useEffect(() => {
     try {
       localStorage.setItem(
         storageKeys.draft,
-        JSON.stringify({ version: 1, step, answers })
+        JSON.stringify({
+          version: 1,
+          step,
+          answers,
+        })
       );
+
       draftWriteFailureRef.current = false;
     } catch (error) {
       console.error("Could not save the setup draft.", error);
+
       if (!draftWriteFailureRef.current) {
         draftWriteFailureRef.current = true;
+
         feedback.error(
           "Your answers couldn't be saved on this device. Keep this page open until setup is finished."
         );
@@ -262,40 +317,50 @@ export default function Setup() {
     }
   }, [answers, feedback, step, storageKeys]);
 
-  useEffect(
-    () => () => {
+  // Clean up audio and timers when leaving the setup page.
+  // Do not call navigator.vibrate() during cleanup.
+  useEffect(() => {
+    return () => {
       if (previewTimeoutRef.current !== null) {
         window.clearTimeout(previewTimeoutRef.current);
       }
 
-      if (audioContextRef.current && audioContextRef.current.state !== "closed") {
+      if (
+        audioContextRef.current &&
+        audioContextRef.current.state !== "closed"
+      ) {
         audioContextRef.current
           .close()
           .catch((error) =>
-            console.error("Could not close the alert preview.", error)
+            console.error(
+              "Could not close the alert preview.",
+              error
+            )
           );
       }
-
-      if (typeof navigator !== "undefined" && navigator.vibrate) {
-        try {
-          navigator.vibrate(0);
-        } catch (error) {
-          console.error("Could not stop the alert preview vibration.", error);
-        }
-      }
-    },
-    []
-  );
+    };
+  }, []);
 
   function updateAnswer(field, value) {
     setAnswers((currentAnswers) => ({
       ...currentAnswers,
-      [field]: typeof value === "function" ? value(currentAnswers[field]) : value,
+
+      [field]:
+        typeof value === "function"
+          ? value(currentAnswers[field])
+          : value,
     }));
 
     setDraftError("");
-    if (field === "name") setNameError("");
-    if (field === "customMinutes") setReminderError("");
+
+    if (field === "name") {
+      setNameError("");
+    }
+
+    if (field === "customMinutes") {
+      setReminderError("");
+    }
+
     setSetupError("");
   }
 
@@ -329,8 +394,12 @@ export default function Setup() {
       return false;
     }
 
-    if (current.field === "reminders" && answers.customMinutes.trim()) {
+    if (
+      current.field === "reminders" &&
+      answers.customMinutes.trim()
+    ) {
       const minutes = Number(answers.customMinutes);
+
       if (
         !/^\d+$/.test(answers.customMinutes.trim()) ||
         !Number.isInteger(minutes) ||
@@ -357,7 +426,12 @@ export default function Setup() {
         name: answers.name.trim(),
         setupComplete: true,
         theme: answers.theme,
-        schedule: answers.scheduleChoice === "later" ? "Later" : "Morning",
+
+        schedule:
+          answers.scheduleChoice === "later"
+            ? "Later"
+            : "Morning",
+
         notifications: answers.notifications,
         batteryAllowed: answers.batteryAllowed,
         dndDisabled: answers.dndDisabled,
@@ -374,7 +448,10 @@ export default function Setup() {
         getOrCreateGuestId();
       }
 
-      localStorage.setItem(storageKeys.setup, JSON.stringify(setupData));
+      localStorage.setItem(
+        storageKeys.setup,
+        JSON.stringify(setupData)
+      );
 
       if (!storageKeys.isRegisteredUser) {
         localStorage.setItem("skwela_guest_session", "true");
@@ -385,30 +462,47 @@ export default function Setup() {
       try {
         localStorage.removeItem(storageKeys.draft);
       } catch (error) {
-        console.error("Could not clear the completed setup draft.", error);
+        console.error(
+          "Could not clear the completed setup draft.",
+          error
+        );
       }
 
-      document.documentElement.dataset.theme = answers.theme.toLowerCase();
+      document.documentElement.dataset.theme =
+        answers.theme.toLowerCase();
+
       feedback.success("Your setup is complete.");
+
       navigate("/homepage", {
         replace: true,
         state: {
-          activePage: answers.scheduleChoice === "now" ? "schedule" : "home",
+          activePage:
+            answers.scheduleChoice === "now"
+              ? "schedule"
+              : "home",
         },
       });
     } catch (error) {
       submittingRef.current = false;
       setIsSaving(false);
+
       setSetupError(
-        error.message || "Your setup couldn't be saved. Please try again."
+        error.message ||
+          "Your setup couldn't be saved. Please try again."
       );
-      feedback.error(error.message || "Your setup couldn't be saved.");
+
+      feedback.error(
+        error.message || "Your setup couldn't be saved."
+      );
     }
   }
 
   function handleContinue(event) {
     event.preventDefault();
-    if (submittingRef.current || !validateCurrentStep()) return;
+
+    if (submittingRef.current || !validateCurrentStep()) {
+      return;
+    }
 
     if (isSummary) {
       finishSetup();
@@ -420,71 +514,115 @@ export default function Setup() {
     setSetupError("");
   }
 
+  // Test the selected notification sound and vibration.
   async function testAlert() {
+    if (isTestingAlert) return;
+
     setIsTestingAlert(true);
+
     let previewed = false;
 
     try {
       const AudioContextConstructor =
         window.AudioContext || window.webkitAudioContext;
 
-      if (typeof AudioContextConstructor === "function" && answers.volume > 0) {
+      if (
+        typeof AudioContextConstructor === "function" &&
+        answers.volume > 0
+      ) {
         const context =
-          audioContextRef.current || new AudioContextConstructor();
+          audioContextRef.current ||
+          new AudioContextConstructor();
+
         audioContextRef.current = context;
 
-        if (context.state === "suspended") await context.resume();
+        if (context.state === "suspended") {
+          await context.resume();
+        }
 
         const oscillator = context.createOscillator();
         const gain = context.createGain();
+
         const startAt = context.currentTime;
         const peakVolume = (answers.volume / 100) * 0.08;
 
         oscillator.frequency.value =
-          answers.notificationStyle === "Strong" ? 660 : 520;
+          answers.notificationStyle === "Strong"
+            ? 660
+            : 520;
+
         gain.gain.setValueAtTime(0.0001, startAt);
-        gain.gain.exponentialRampToValueAtTime(peakVolume, startAt + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.22);
+
+        gain.gain.exponentialRampToValueAtTime(
+          peakVolume,
+          startAt + 0.025
+        );
+
+        gain.gain.exponentialRampToValueAtTime(
+          0.0001,
+          startAt + 0.22
+        );
+
         oscillator.connect(gain);
         gain.connect(context.destination);
+
         oscillator.start(startAt);
         oscillator.stop(startAt + 0.23);
+
         previewed = true;
       }
     } catch (error) {
-      console.error("Could not play the alert preview.", error);
+      console.error(
+        "Could not play the alert preview.",
+        error
+      );
     }
 
+    // Only attempt vibration after browser user interaction.
     try {
       if (
         answers.notificationStyle !== "Silent" &&
         typeof navigator !== "undefined" &&
-        typeof navigator.vibrate === "function"
+        typeof navigator.vibrate === "function" &&
+        navigator.userActivation?.hasBeenActive
       ) {
         const pattern =
-          answers.notificationStyle === "Strong" ? [180, 90, 180] : [120];
-        previewed = navigator.vibrate(pattern) || previewed;
+          answers.notificationStyle === "Strong"
+            ? [180, 90, 180]
+            : [120];
+
+        previewed =
+          navigator.vibrate(pattern) || previewed;
       }
     } catch (error) {
-      console.error("Could not vibrate for the alert preview.", error);
+      console.error(
+        "Could not vibrate for the alert preview.",
+        error
+      );
     }
 
     if (!previewed) {
-      feedback.warning("Alert preview isn't supported on this device.");
+      feedback.warning(
+        "Alert preview isn't supported on this device."
+      );
     }
 
     if (previewTimeoutRef.current !== null) {
       window.clearTimeout(previewTimeoutRef.current);
     }
-    previewTimeoutRef.current = window.setTimeout(
-      () => setIsTestingAlert(false),
-      500
-    );
+
+    previewTimeoutRef.current = window.setTimeout(() => {
+      setIsTestingAlert(false);
+      previewTimeoutRef.current = null;
+    }, 500);
   }
 
   return (
     <main className="setup-page">
-      <section className="setup-card" aria-label="Skwela setup">
+      <section
+        className="setup-card"
+        aria-label="Skwela setup"
+      >
         <div className="setup-wizard-main">
           <header className="setup-wizard-header">
             <div className="setup-wizard-progress">
@@ -496,8 +634,15 @@ export default function Setup() {
                       ? "Review your choices"
                       : `Step ${step} of ${stepCount}`}
                 </span>
-                <span>{Math.round((step / stepCount) * 100)}%</span>
+
+                <span>
+                  {Math.round(
+                    (step / stepCount) * 100
+                  )}
+                  %
+                </span>
               </div>
+
               <div
                 className="setup-wizard-progress-track"
                 role="progressbar"
@@ -506,7 +651,11 @@ export default function Setup() {
                 aria-valuemax={stepCount}
                 aria-valuenow={step}
               >
-                <span style={{ width: `${(step / stepCount) * 100}%` }} />
+                <span
+                  style={{
+                    width: `${(step / stepCount) * 100}%`,
+                  }}
+                />
               </div>
             </div>
           </header>
@@ -523,16 +672,22 @@ export default function Setup() {
                 alt=""
                 aria-hidden="true"
               />
+
               <h1>{current.title}</h1>
-              <p className="setup-wizard-description">{current.text}</p>
+
+              <p className="setup-wizard-description">
+                {current.text}
+              </p>
 
               {step === 0 && (
                 <div className="setup-wizard-welcome">
                   <span aria-hidden="true">✓</span>
+
                   <p>
-                    Your answers are saved as you go, so you can come back
-                    without starting over.
+                    Your answers are saved as you go, so you can
+                    come back without starting over.
                   </p>
+
                   <Link
                     className="setup-wizard-auth-link"
                     to="/login"
@@ -545,7 +700,10 @@ export default function Setup() {
 
               {current.field === "name" && (
                 <label className="setup-wizard-field">
-                  <span>Your name <span aria-hidden="true">*</span></span>
+                  <span>
+                    Your name <span aria-hidden="true">*</span>
+                  </span>
+
                   <input
                     type="text"
                     value={answers.name}
@@ -557,8 +715,13 @@ export default function Setup() {
                     autoFocus
                     aria-required="true"
                     aria-invalid={Boolean(nameError)}
-                    aria-describedby={nameError ? "setup-name-error" : undefined}
+                    aria-describedby={
+                      nameError
+                        ? "setup-name-error"
+                        : undefined
+                    }
                   />
+
                   {nameError && (
                     <small
                       id="setup-name-error"
@@ -572,54 +735,104 @@ export default function Setup() {
               )}
 
               {current.field === "theme" && (
-                <div className="setup-wizard-choice-list" role="group" aria-label="Appearance">
+                <div
+                  className="setup-wizard-choice-list"
+                  role="group"
+                  aria-label="Appearance"
+                >
                   {["Light", "Dark"].map((theme) => (
                     <button
                       key={theme}
                       type="button"
-                      className={answers.theme === theme ? "selected" : ""}
+                      className={
+                        answers.theme === theme ? "selected" : ""
+                      }
                       aria-pressed={answers.theme === theme}
-                      onClick={() => updateAnswer("theme", theme)}
+                      onClick={() =>
+                        updateAnswer("theme", theme)
+                      }
                     >
                       <span>
                         <strong>{theme} mode</strong>
+
                         <small>
                           {theme === "Light"
                             ? "A bright, clear workspace"
                             : "A softer look for dim spaces"}
                         </small>
                       </span>
-                      <span className="setup-wizard-radio" aria-hidden="true" />
+
+                      <span
+                        className="setup-wizard-radio"
+                        aria-hidden="true"
+                      />
                     </button>
                   ))}
                 </div>
               )}
 
               {current.field === "schedule" && (
-                <div className="setup-wizard-choice-list" role="group" aria-label="Schedule setup">
+                <div
+                  className="setup-wizard-choice-list"
+                  role="group"
+                  aria-label="Schedule setup"
+                >
                   <button
                     type="button"
-                    className={answers.scheduleChoice === "now" ? "selected" : ""}
-                    aria-pressed={answers.scheduleChoice === "now"}
-                    onClick={() => updateAnswer("scheduleChoice", "now")}
+                    className={
+                      answers.scheduleChoice === "now"
+                        ? "selected"
+                        : ""
+                    }
+                    aria-pressed={
+                      answers.scheduleChoice === "now"
+                    }
+                    onClick={() =>
+                      updateAnswer("scheduleChoice", "now")
+                    }
                   >
                     <span>
                       <strong>Set it up now</strong>
-                      <small>Open Schedule after setup so you can add classes.</small>
+
+                      <small>
+                        Open Schedule after setup so you can add
+                        classes.
+                      </small>
                     </span>
-                    <span className="setup-wizard-radio" aria-hidden="true" />
+
+                    <span
+                      className="setup-wizard-radio"
+                      aria-hidden="true"
+                    />
                   </button>
+
                   <button
                     type="button"
-                    className={answers.scheduleChoice === "later" ? "selected" : ""}
-                    aria-pressed={answers.scheduleChoice === "later"}
-                    onClick={() => updateAnswer("scheduleChoice", "later")}
+                    className={
+                      answers.scheduleChoice === "later"
+                        ? "selected"
+                        : ""
+                    }
+                    aria-pressed={
+                      answers.scheduleChoice === "later"
+                    }
+                    onClick={() =>
+                      updateAnswer("scheduleChoice", "later")
+                    }
                   >
                     <span>
                       <strong>I'll do it later</strong>
-                      <small>You can add your classes from the Schedule page.</small>
+
+                      <small>
+                        You can add your classes from the Schedule
+                        page.
+                      </small>
                     </span>
-                    <span className="setup-wizard-radio" aria-hidden="true" />
+
+                    <span
+                      className="setup-wizard-radio"
+                      aria-hidden="true"
+                    />
                   </button>
                 </div>
               )}
@@ -631,54 +844,82 @@ export default function Setup() {
                     className="setup-wizard-toggle-card"
                     aria-pressed={answers.notifications}
                     onClick={() =>
-                      updateAnswer("notifications", (value) => !value)
+                      updateAnswer(
+                        "notifications",
+                        (value) => !value
+                      )
                     }
                   >
                     <span>
                       <strong>Class and task alerts</strong>
-                      <small>Get reminders for upcoming classes and tasks.</small>
+
+                      <small>
+                        Get reminders for upcoming classes and tasks.
+                      </small>
                     </span>
+
                     <span
-                      className={`setup-wizard-switch${answers.notifications ? " is-on" : ""}`}
+                      className={`setup-wizard-switch${
+                        answers.notifications ? " is-on" : ""
+                      }`}
                       aria-hidden="true"
                     />
                   </button>
+
                   <button
                     type="button"
                     className="setup-wizard-toggle-card"
                     aria-pressed={answers.batteryAllowed}
                     onClick={() =>
-                      updateAnswer("batteryAllowed", (value) => !value)
+                      updateAnswer(
+                        "batteryAllowed",
+                        (value) => !value
+                      )
                     }
                   >
                     <span>
                       <strong>Battery optimization</strong>
+
                       <small>
-                        Battery restrictions on your device may delay reminders.
+                        Battery restrictions on your device may delay
+                        reminders.
                       </small>
                     </span>
+
                     <span
-                      className={`setup-wizard-switch${answers.batteryAllowed ? " is-on" : ""}`}
+                      className={`setup-wizard-switch${
+                        answers.batteryAllowed ? " is-on" : ""
+                      }`}
                       aria-hidden="true"
                     />
                   </button>
+
                   <button
                     type="button"
                     className="setup-wizard-toggle-card"
                     aria-pressed={answers.dndDisabled}
                     onClick={() =>
-                      updateAnswer("dndDisabled", (value) => !value)
+                      updateAnswer(
+                        "dndDisabled",
+                        (value) => !value
+                      )
                     }
                   >
                     <span>
-                      <strong>Allow alerts during Do Not Disturb</strong>
+                      <strong>
+                        Allow alerts during Do Not Disturb
+                      </strong>
+
                       <small>
-                        Keep Skwela alerts enabled while your device is in Do
-                        Not Disturb mode.
+                        Keep Skwela alerts enabled while your device
+                        is in Do Not Disturb mode.
                       </small>
                     </span>
+
                     <span
-                      className={`setup-wizard-switch${answers.dndDisabled ? " is-on" : ""}`}
+                      className={`setup-wizard-switch${
+                        answers.dndDisabled ? " is-on" : ""
+                      }`}
                       aria-hidden="true"
                     />
                   </button>
@@ -692,38 +933,60 @@ export default function Setup() {
                     className="setup-wizard-toggle-card"
                     aria-pressed={answers.classReminder}
                     onClick={() =>
-                      updateAnswer("classReminder", (value) => !value)
+                      updateAnswer(
+                        "classReminder",
+                        (value) => !value
+                      )
                     }
                   >
                     <span>
                       <strong>At class time</strong>
-                      <small>Get an alert when class is about to start.</small>
+
+                      <small>
+                        Get an alert when class is about to start.
+                      </small>
                     </span>
+
                     <span
-                      className={`setup-wizard-switch${answers.classReminder ? " is-on" : ""}`}
+                      className={`setup-wizard-switch${
+                        answers.classReminder ? " is-on" : ""
+                      }`}
                       aria-hidden="true"
                     />
                   </button>
+
                   <button
                     type="button"
                     className="setup-wizard-toggle-card"
                     aria-pressed={answers.beforeClassReminder}
                     onClick={() =>
-                      updateAnswer("beforeClassReminder", (value) => !value)
+                      updateAnswer(
+                        "beforeClassReminder",
+                        (value) => !value
+                      )
                     }
                   >
                     <span>
                       <strong>Before class</strong>
-                      <small>Get a heads-up before your class begins.</small>
+
+                      <small>
+                        Get a heads-up before your class begins.
+                      </small>
                     </span>
+
                     <span
-                      className={`setup-wizard-switch${answers.beforeClassReminder ? " is-on" : ""}`}
+                      className={`setup-wizard-switch${
+                        answers.beforeClassReminder ? " is-on" : ""
+                      }`}
                       aria-hidden="true"
                     />
                   </button>
 
                   <fieldset className="setup-wizard-reminder-fieldset">
-                    <legend>How early should the reminder arrive?</legend>
+                    <legend>
+                      How early should the reminder arrive?
+                    </legend>
+
                     <div className="setup-wizard-minute-options">
                       {[5, 10, 15, 20, 30].map((minutes) => (
                         <button
@@ -740,7 +1003,10 @@ export default function Setup() {
                             answers.reminderMinutes === minutes
                           }
                           onClick={() => {
-                            updateAnswer("reminderMinutes", minutes);
+                            updateAnswer(
+                              "reminderMinutes",
+                              minutes
+                            );
                             updateAnswer("customMinutes", "");
                           }}
                         >
@@ -748,8 +1014,10 @@ export default function Setup() {
                         </button>
                       ))}
                     </div>
+
                     <label className="setup-wizard-field setup-wizard-custom-minutes">
                       <span>Or enter minutes (1–180)</span>
+
                       <input
                         type="number"
                         min="1"
@@ -757,16 +1025,22 @@ export default function Setup() {
                         step="1"
                         value={answers.customMinutes}
                         onChange={(event) =>
-                          updateAnswer("customMinutes", event.target.value)
+                          updateAnswer(
+                            "customMinutes",
+                            event.target.value
+                          )
                         }
                         placeholder="Custom"
                         aria-label="Custom reminder minutes"
                         aria-invalid={Boolean(reminderError)}
                         aria-describedby={
-                          reminderError ? "setup-reminder-error" : undefined
+                          reminderError
+                            ? "setup-reminder-error"
+                            : undefined
                         }
                       />
                     </label>
+
                     {reminderError && (
                       <small
                         id="setup-reminder-error"
@@ -782,7 +1056,11 @@ export default function Setup() {
 
               {current.field === "style" && (
                 <div className="setup-wizard-style">
-                  <div className="setup-wizard-choice-list" role="group" aria-label="Vibration preference">
+                  <div
+                    className="setup-wizard-choice-list"
+                    role="group"
+                    aria-label="Vibration preference"
+                  >
                     {[
                       ["Silent", "No vibration"],
                       ["Normal", "Gentle vibration"],
@@ -792,15 +1070,23 @@ export default function Setup() {
                         key={value}
                         type="button"
                         className={
-                          answers.notificationStyle === value ? "selected" : ""
+                          answers.notificationStyle === value
+                            ? "selected"
+                            : ""
                         }
-                        aria-pressed={answers.notificationStyle === value}
+                        aria-pressed={
+                          answers.notificationStyle === value
+                        }
                         onClick={() =>
-                          updateAnswer("notificationStyle", value)
+                          updateAnswer(
+                            "notificationStyle",
+                            value
+                          )
                         }
                       >
                         <span>
                           <strong>{label}</strong>
+
                           <small>
                             {value === "Silent"
                               ? "Keep alerts quiet"
@@ -809,56 +1095,85 @@ export default function Setup() {
                                 : "A more noticeable pattern"}
                           </small>
                         </span>
-                        <span className="setup-wizard-radio" aria-hidden="true" />
+
+                        <span
+                          className="setup-wizard-radio"
+                          aria-hidden="true"
+                        />
                       </button>
                     ))}
                   </div>
+
                   <label className="setup-wizard-volume">
                     <span>Preview volume</span>
+
                     <strong>{answers.volume}%</strong>
+
                     <input
                       type="range"
                       min="0"
                       max="100"
                       value={answers.volume}
                       onChange={(event) =>
-                        updateAnswer("volume", Number(event.target.value))
+                        updateAnswer(
+                          "volume",
+                          Number(event.target.value)
+                        )
                       }
                       aria-label="Alert preview volume"
                     />
                   </label>
+
                   <button
                     type="button"
                     className="setup-wizard-preview"
                     onClick={testAlert}
                     disabled={isTestingAlert}
                   >
-                    {isTestingAlert ? "Playing preview…" : "Test alert"}
+                    {isTestingAlert
+                      ? "Playing preview…"
+                      : "Test alert"}
                   </button>
                 </div>
               )}
 
               {current.field === "widgets" && (
-                <div className="setup-wizard-choice-list" role="group" aria-label="Dashboard widgets">
-                  {widgetOptions.map(([widget, description]) => (
-                    <button
-                      key={widget}
-                      type="button"
-                      className={
-                        answers.widgets.includes(widget) ? "selected" : ""
-                      }
-                      aria-pressed={answers.widgets.includes(widget)}
-                      onClick={() => toggleWidget(widget)}
-                    >
-                      <span>
-                        <strong>{widget}</strong>
-                        <small>{description}</small>
-                      </span>
-                      <span className="setup-wizard-checkbox" aria-hidden="true">
-                        {answers.widgets.includes(widget) ? "✓" : ""}
-                      </span>
-                    </button>
-                  ))}
+                <div
+                  className="setup-wizard-choice-list"
+                  role="group"
+                  aria-label="Dashboard widgets"
+                >
+                  {widgetOptions.map(
+                    ([widget, description]) => (
+                      <button
+                        key={widget}
+                        type="button"
+                        className={
+                          answers.widgets.includes(widget)
+                            ? "selected"
+                            : ""
+                        }
+                        aria-pressed={answers.widgets.includes(
+                          widget
+                        )}
+                        onClick={() => toggleWidget(widget)}
+                      >
+                        <span>
+                          <strong>{widget}</strong>
+                          <small>{description}</small>
+                        </span>
+
+                        <span
+                          className="setup-wizard-checkbox"
+                          aria-hidden="true"
+                        >
+                          {answers.widgets.includes(widget)
+                            ? "✓"
+                            : ""}
+                        </span>
+                      </button>
+                    )
+                  )}
                 </div>
               )}
 
@@ -868,10 +1183,12 @@ export default function Setup() {
                     <dt>Name</dt>
                     <dd>{answers.name.trim()}</dd>
                   </div>
+
                   <div>
                     <dt>Appearance</dt>
                     <dd>{answers.theme} mode</dd>
                   </div>
+
                   <div>
                     <dt>Schedule</dt>
                     <dd>
@@ -880,36 +1197,57 @@ export default function Setup() {
                         : "Add later"}
                     </dd>
                   </div>
+
                   <div>
                     <dt>Class and task alerts</dt>
-                    <dd>{answers.notifications ? "On" : "Off"}</dd>
+                    <dd>
+                      {answers.notifications ? "On" : "Off"}
+                    </dd>
                   </div>
+
                   <div>
                     <dt>Class reminders</dt>
                     <dd>
-                      {answers.classReminder || answers.beforeClassReminder
-                        ? `${answers.customMinutes || answers.reminderMinutes} min before`
+                      {answers.classReminder ||
+                      answers.beforeClassReminder
+                        ? `${
+                            answers.customMinutes ||
+                            answers.reminderMinutes
+                          } min before`
                         : "Off"}
                     </dd>
                   </div>
+
                   <div>
                     <dt>Vibration</dt>
                     <dd>{answers.notificationStyle}</dd>
                   </div>
+
                   <div>
                     <dt>Widgets</dt>
-                    <dd>{answers.widgets.length ? answers.widgets.join(", ") : "None"}</dd>
+                    <dd>
+                      {answers.widgets.length
+                        ? answers.widgets.join(", ")
+                        : "None"}
+                    </dd>
                   </div>
                 </dl>
               )}
 
               {draftError && (
-                <p className="setup-wizard-notice" role="status">
+                <p
+                  className="setup-wizard-notice"
+                  role="status"
+                >
                   {draftError}
                 </p>
               )}
+
               {setupError && (
-                <p className="setup-wizard-error setup-wizard-submit-error" role="alert">
+                <p
+                  className="setup-wizard-error setup-wizard-submit-error"
+                  role="alert"
+                >
                   {setupError}
                 </p>
               )}
@@ -927,16 +1265,20 @@ export default function Setup() {
                   </button>
                 )}
               </span>
+
               <span className="setup-wizard-footer-end">
-                {step > 0 && current.optional !== false && !isSummary && (
-                  <button
-                    type="button"
-                    className="setup-wizard-skip"
-                    onClick={skipStep}
-                  >
-                    Skip for now
-                  </button>
-                )}
+                {step > 0 &&
+                  current.optional !== false &&
+                  !isSummary && (
+                    <button
+                      type="button"
+                      className="setup-wizard-skip"
+                      onClick={skipStep}
+                    >
+                      Skip for now
+                    </button>
+                  )}
+
                 <button
                   type="submit"
                   className="setup-wizard-primary"

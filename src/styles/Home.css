@@ -917,6 +917,11 @@
 }
 
 @media (max-width: 600px) {
+  body:has(.study-upload-overlay) .home-mobile-nav {
+    z-index: 301;
+    pointer-events: none;
+  }
+
   .home-sidebar { display: none; }
   .home-topbar { left: 0; padding: 0 16px; }
   .home-content {

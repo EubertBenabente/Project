@@ -15,7 +15,7 @@ import Study from './Study'
 import GwaCalculato from './GwaCalculato'
 import Schedule from './Schedule'
 
-console.log('Skwela API URL:', API_BASE_URL)
+
 
 const VERSES = [
   {

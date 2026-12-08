@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { createPortal } from "react-dom";
 import {
   generateAIStudyQuiz,
   generateAIReviewer,
@@ -937,7 +938,12 @@ export default function Study() {
                       {file.fileName}
                     </span>
 
-                    <details className="study-library-menu">
+                    <details
+                      className="study-library-menu"
+                      onMouseLeave={(event) => {
+                        event.currentTarget.open = false;
+                      }}
+                    >
                       <summary
                         aria-label={`More options for ${file.fileName}`}
                       >
@@ -985,7 +991,7 @@ export default function Study() {
                     key={file.id}
                   >
                     <span
-                      className="study-library-file-icon generated"
+                      className="study-library-file-icon"
                       aria-hidden="true"
                     >
                       PDF
@@ -998,7 +1004,12 @@ export default function Study() {
                       {file.name}
                     </span>
 
-                    <details className="study-library-menu">
+                    <details
+                      className="study-library-menu"
+                      onMouseLeave={(event) => {
+                        event.currentTarget.open = false;
+                      }}
+                    >
                       <summary
                         aria-label={`More options for ${file.name}`}
                       >
@@ -1056,7 +1067,7 @@ export default function Study() {
       </button>
 
       {/* CREATE OPTIONS */}
-      {uploadOpen && (
+      {uploadOpen && createPortal(
         <div
           className="study-upload-overlay skwela-modal-overlay"
           onClick={(event) => {
@@ -1135,11 +1146,12 @@ export default function Study() {
             </button>
 
           </section>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* QUIZ MAKER */}
-      {quizOpen && (
+      {quizOpen && createPortal(
         <div
           className="study-upload-overlay skwela-modal-overlay"
           onClick={(event) => {
@@ -1470,11 +1482,12 @@ export default function Study() {
             )}
 
           </section>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* REVIEWER UPLOAD */}
-      {reviewerOpen && (
+      {reviewerOpen && createPortal(
         <div
           className="study-upload-overlay skwela-modal-overlay"
           onClick={(event) => {
@@ -1626,11 +1639,12 @@ export default function Study() {
               </button>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* REVIEWER GENERATION */}
-      {generateOpen && (
+      {generateOpen && createPortal(
         <div
           className="study-upload-overlay skwela-modal-overlay"
           onClick={(event) => {
@@ -1766,7 +1780,8 @@ export default function Study() {
               )}
             </div>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
 
     </main>

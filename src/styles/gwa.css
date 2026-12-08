@@ -449,41 +449,6 @@
   line-height: 1;
 }
 
-.gwa-workflow-header-actions {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0;
-}
-
-.gwa-workflow-header-actions .gwa-workflow-back {
-  display: inline-flex;
-  width: auto;
-  min-height: 34px;
-  align-items: center;
-  gap: 5px;
-  border: 1px solid #d7e1e9;
-  border-radius: 9px;
-  background: #fff;
-  padding: 0 10px;
-  color: #526b82;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.gwa-workflow-back:hover {
-  border-color: #a9c8e3;
-  background: #f4f9ff;
-  color: #245c91;
-}
-
-.gwa-workflow-back:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
 .gwa-calculator-header {
   display: flex;
   align-items: center;
@@ -530,6 +495,42 @@
 .gwa-calculator-header button:hover { background: #e8eef5; color: #243b53; }
 
 .gwa-grade-import { margin: 0 0 18px; }
+
+.gwa-semester-input {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.gwa-semester-input label {
+  color: #42566a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.gwa-semester-input input,
+.gwa-semester-input select {
+  width: 100%;
+  height: 44px;
+  border: 1px solid #dfe7ef;
+  border-radius: 9px;
+  background: #fbfcfe;
+  padding: 0 11px;
+  color: #26394d;
+  font: inherit;
+  font-size: 13px;
+}
+
+.gwa-semester-input select {
+  appearance: auto;
+  cursor: pointer;
+}
+
+.gwa-semester-input small {
+  color: #71859a;
+  font-size: 10px;
+  line-height: 1.45;
+}
 
 .gwa-modal .gwa-file-upload {
   position: relative;
@@ -687,8 +688,8 @@
 .gwa-calculator-actions .gwa-reset { grid-area: reset; }
 .gwa-calculator-actions .gwa-save-semester { grid-area: save; }
 .gwa-calculator-actions--upload {
-  grid-template-columns: minmax(0, 1fr) minmax(90px, 0.7fr) minmax(110px, 1.2fr);
-  grid-template-areas: "calculate reset save";
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "reset save";
 }
 .gwa-calculator-actions .gwa-calculator-add {
   border: 1px solid #cfe0f0;
@@ -771,16 +772,14 @@
   .gwa-modal-overlay { padding: 10px; }
   .gwa-calculator-modal { max-height: calc(100svh - 20px); padding: 17px 14px; border-radius: 17px; }
   .gwa-calculator-header { margin-bottom: 15px; padding-bottom: 13px; }
-  .gwa-calculator-header h2 { font-size: 17px; }
-  .gwa-calculator-header p { font-size: 10px; }
+  .gwa-calculator-header h2 { font-size: 18px; }
+  .gwa-calculator-header p { font-size: 11px; line-height: 1.35; }
   .gwa-workflow-picker { padding: 18px 15px; }
   .gwa-workflow-header h2 { font-size: 17px; }
   .gwa-workflow-option { grid-template-columns: 42px minmax(0, 1fr) 12px; gap: 10px; min-height: 96px; padding: 12px; }
   .gwa-workflow-icon { width: 42px; height: 42px; border-radius: 12px; }
   .gwa-workflow-copy strong { font-size: 12px; }
   .gwa-workflow-copy small { font-size: 10px; }
-  .gwa-workflow-header-actions { gap: 5px; }
-  .gwa-workflow-header-actions .gwa-workflow-back { padding: 0 7px; font-size: 10px; }
   .gwa-calculator-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas: "calculate calculate" "add reset" "save save";
@@ -789,16 +788,22 @@
   }
   .gwa-calculator-actions--upload {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "calculate calculate" "reset save";
+    grid-template-areas: "reset save";
   }
   .gwa-calculator-actions button { min-height: 40px; padding-right: 8px; padding-left: 8px; font-size: 11px; }
   .gwa-calculator-actions .gwa-calculator-add { padding: 0 7px; }
   .gwa-calculator-actions .gwa-reset { padding: 0 8px; }
   .gwa-grade-import { margin-bottom: 15px; }
   .gwa-modal .gwa-file-upload { gap: 10px; padding: 11px; }
-  .gwa-file-upload strong { font-size: 11px; }
-  .gwa-file-upload small { font-size: 9px; }
-  .gwa-calculator-result { margin-top: 13px; }
+  .gwa-file-upload strong { font-size: 12px; }
+  .gwa-file-upload small { font-size: 10px; }
+  .gwa-semester-input { margin: 10px 0; }
+  .gwa-semester-input label { font-size: 11px; }
+  .gwa-semester-input input,
+  .gwa-semester-input select { height: 42px; font-size: 12px; }
+  .gwa-calculator-table { gap: 7px; }
+  .gwa-calculator-result { margin-top: 13px; padding: 11px 12px; font-size: 11px; }
+  .gwa-calculator-result strong { font-size: 22px; }
 }
 
 @media (max-width: 480px) {

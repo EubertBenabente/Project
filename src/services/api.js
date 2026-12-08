@@ -4,7 +4,6 @@ export const API_BASE_URL = (
   "http://localhost:5000"
 ).replace(/\/+$/, "");
 
-console.log("Skwela API URL:", API_BASE_URL);
 
 // ==========================================
 // USER PROFILE CACHE
