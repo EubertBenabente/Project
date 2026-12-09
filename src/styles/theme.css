@@ -320,6 +320,10 @@ html[data-theme="dark"] .gwa-workflow-header p {
   color: var(--text-secondary);
 }
 
+html[data-theme="dark"] .skwela-modal-panel.gwa-workflow-picker .gwa-workflow-header h2 {
+  color: #d7c3ff;
+}
+
 html[data-theme="dark"] .gwa-file-upload {
   border-style: dashed;
 }
@@ -444,6 +448,22 @@ html[data-theme="dark"] :where(
   color: var(--text-secondary);
 }
 
+html[data-theme="dark"] .gwa-calculator-modal .gwa-calculator-header p {
+  color: #d7e3ef;
+}
+
+html[data-theme="dark"] .gwa-calculator-modal .gwa-calculator-header h2 {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .te-empty h3 {
+  color: #fff;
+}
+
+html[data-theme="dark"] .gwa-subject-card h2 {
+  color: #fff;
+}
+
 html[data-theme="dark"] .schedule-month-day-name {
   background: #1d3047;
 }
@@ -514,12 +534,29 @@ html[data-theme="dark"] .te-modal .te-form-title {
   color: #ffd18b;
 }
 
+html[data-theme="dark"] .te-modal .te-choose-option-text strong {
+  color: #fff;
+}
+
+html[data-theme="dark"] .te-modal .te-choose-option-text span {
+  color: #91a0b0;
+}
+
+html[data-theme="dark"] .study-create-option strong {
+  color: #fff;
+}
+
 html[data-theme="dark"] .te-modal .te-row-btn-sub,
 html[data-theme="dark"] .te-modal .te-toggle-sub,
 html[data-theme="dark"] .te-modal .te-time-label span,
 html[data-theme="dark"] .te-modal .te-category-label,
 html[data-theme="dark"] .te-modal .te-duration-sub {
   color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .schedule-dialog h2,
+html[data-theme="dark"] .schedule-dialog label {
+  color: var(--text-primary);
 }
 
 html[data-theme="dark"] .te-checklist-name.done,
@@ -624,9 +661,30 @@ html[data-theme="dark"] .study-quiz-progress {
   color: #6ed6bf;
 }
 
+html[data-theme="dark"] .study-quiz-upload-progress-row strong,
+html[data-theme="dark"] .study-quiz-score {
+  color: #70e0a6;
+}
+
+html[data-theme="dark"] .study-generate-progress small {
+  color: #8ecbff;
+}
+
+html[data-theme="dark"] .study-quiz-upload-status small {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .study-quiz-question legend > span {
+  color: #6ed6bf;
+}
+
 html[data-theme="dark"] .study-reviewer-drop {
   border-color: #47627e;
   background: #1a2e47;
+  color: #d9e8f8;
+}
+
+html[data-theme="dark"] .study-reviewer-drop strong {
   color: #d9e8f8;
 }
 
@@ -652,6 +710,20 @@ html[data-theme="dark"] .gwa-calculator-columns span {
   color: var(--text-secondary);
 }
 
+html[data-theme="dark"] .gwa-semester-input select {
+  border-color: var(--border-color);
+  background-color: var(--surface-muted);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .gwa-semester-input small {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .gwa-form-error {
+  color: #ff938c;
+}
+
 html[data-theme="dark"] .gwa-summary {
   background: linear-gradient(135deg, #172b42, #1a3653);
 }
@@ -661,6 +733,11 @@ html[data-theme="dark"] .gwa-calculator-result {
   border-color: #275b48;
   background: #173a32;
   color: #9de3bd;
+}
+
+html[data-theme="dark"] .gwa-calculator-result strong,
+html[data-theme="dark"] .gwa-calculator-result small {
+  color: #70e0a6;
 }
 
 html[data-theme="dark"] .settings-page {

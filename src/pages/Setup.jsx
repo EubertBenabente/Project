@@ -1,10 +1,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import startImage from "../assets/start-transparent.png";
-import nameStepImage from "../assets/start1-transparent.png";
-import owl1Image from "../assets/owl1-transparent.png";
-import owl2Image from "../assets/owl2-transparent.png";
+import startImage from "../assets/start-transparent.webp";
+import nameStepImage from "../assets/start1-transparent.webp";
+import owl1Image from "../assets/owl1-transparent.webp";
+import owl2Image from "../assets/owl2-transparent.webp";
 import "../styles/Set.css";
 import { useFeedback } from "../components/feedback-context.js";
 

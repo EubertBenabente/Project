@@ -27,6 +27,10 @@
   animation: none;
 }
 
+.skwela-modal-overlay.skwela-modal-overlay > .study-reviewer-dialog.skwela-modal-panel.skwela-modal-panel {
+  width: min(420px, calc(100vw - 24px));
+}
+
 .skwela-modal-panel :is(
   .study-quiz-header,
   .study-reviewer-header,

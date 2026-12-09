@@ -694,9 +694,9 @@
 .schedule-import-sheet {
   width: min(100%, 420px);
   border-radius: 24px 24px 0 0;
-  background: #fff;
+  background: var(--surface-raised);
   padding: 20px 18px max(16px, env(safe-area-inset-bottom));
-  color: #23384a;
+  color: var(--text-primary);
   text-align: center;
   box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.12);
 }
@@ -716,11 +716,11 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #64788b;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
-.schedule-import-back:hover { background: #f0f4f8; }
+.schedule-import-back:hover { background: var(--surface-muted); }
 .schedule-import-back svg {
   width: 20px;
   height: 20px;
@@ -733,7 +733,7 @@
 
 .schedule-import-sheet h2 {
   margin: 0;
-  color: #24364b;
+  color: var(--text-primary);
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0;
@@ -773,7 +773,7 @@
 .schedule-import-or {
   display: block;
   margin: 12px 0 7px;
-  color: #9aa8b6;
+  color: var(--text-secondary);
   font-size: 10px;
 }
 
@@ -781,7 +781,7 @@
   border: 0;
   background: transparent;
   padding: 3px 8px;
-  color: #176bc5;
+  color: var(--accent-color);
   font: inherit;
   font-size: 10px;
   cursor: pointer;
@@ -793,6 +793,10 @@
   margin: 10px 0 0;
   color: #b42318;
   font-size: 11px;
+}
+
+html[data-theme="dark"] .schedule-import-error {
+  color: #ff938c;
 }
 
 /* ─── Add-Task Modal ─────────────────────────────────────────── */
@@ -920,6 +924,10 @@
   body:has(.study-upload-overlay) .home-mobile-nav {
     z-index: 301;
     pointer-events: none;
+  }
+
+  body:has(.gwa-modal-overlay) .home-mobile-nav {
+    display: none;
   }
 
   .home-sidebar { display: none; }

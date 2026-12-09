@@ -2145,7 +2145,7 @@ console.table(
                 <h3>Extracted Schedule</h3>
 
                 <p>
-                  Gemini found {schedulePreview.length} schedule entries.
+                  SkwelaTa found {schedulePreview.length} schedule entries.
                   Review them before saving.
                 </p>
 

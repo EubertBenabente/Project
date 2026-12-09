@@ -502,16 +502,30 @@ export default function GwaCalculato() {
         );
       }
 
-      const text =
-        extension === "csv"
-          ? await file.text()
-          : await readStudyText(file, { preserveLayout: true });
+            const text =
+          extension === "csv"
+            ? await file.text()
+            : await readStudyText(file, {
+                preserveLayout: true,
+              });
 
-      if (!text.trim()) {
-        throw new Error("No readable grade information was found.");
-      }
+        console.log("GWA FILE:", file.name);
+        console.log("FILE EXTENSION:", extension);
+        console.log("EXTRACTED TEXT:", text);
 
-      const parsedResult = parseGwaDocument(text);
+        console.table(
+          text.split("\n").map((line, index) => ({
+            line: index + 1,
+            content: line,
+            columns: line.split("\t"),
+          }))
+        );
+
+        if (!text.trim()) {
+          throw new Error("No readable grade information was found.");
+        }
+
+        const parsedResult = parseGwaDocument(text);
 
       const semesterGroups = parsedResult.semesters.map((item) => ({
         semester: item.semester || "",
