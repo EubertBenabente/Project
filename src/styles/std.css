@@ -266,6 +266,16 @@
   font-weight: 700;
 }
 
+.study-library-file-icon.document {
+  background: #e7f2ff;
+  color: #0878d1;
+}
+
+.study-library-file-icon.pdf {
+  background: #fde7e7;
+  color: #cf3030;
+}
+
 .study-library-file-icon.generated {
   background: #e7f2ff;
   color: #0878d1;

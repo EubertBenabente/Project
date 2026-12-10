@@ -1712,6 +1712,23 @@ console.table(
                             {formatScheduleTime(nearestUpcomingClass.end)}
                           </div>
 
+                          {(nearestUpcomingClass.instructor ||
+                            nearestUpcomingClass.room) && (
+                            <div className="home-class-meta">
+                              {nearestUpcomingClass.instructor && (
+                                <span>
+                                  Instructor: {nearestUpcomingClass.instructor}
+                                </span>
+                              )}
+                              {nearestUpcomingClass.instructor &&
+                                nearestUpcomingClass.room &&
+                                ' · '}
+                              {nearestUpcomingClass.room && (
+                                <span>Room: {nearestUpcomingClass.room}</span>
+                              )}
+                            </div>
+                          )}
+
                           <div className="home-class-status upcoming">
                             Up next
                           </div>

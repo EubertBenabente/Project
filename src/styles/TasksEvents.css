@@ -69,7 +69,6 @@
   pointer-events: none;
 }
 .te-hero-top,
-.te-tabs,
 .te-stat-card { position: relative; }
 .te-hero-top {
   z-index: 1;
@@ -78,10 +77,16 @@
   justify-content: space-between;
   gap: 12px;
 }
+.te-tabs {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: var(--app-header-inline-padding);
+}
 .te-controls {
   position: relative;
-  z-index: 21;
-  margin-top: -24px;
+  z-index: 19;
+  margin-top: -2px;
   padding: 0 var(--app-header-inline-padding);
 }
 .te-hero-title { color: #fff; }
@@ -465,7 +470,7 @@
   .te-hero-title h2 { max-width: 280px; }
   .te-hero-actions { gap: 14px; }
   .te-hero-btn { width: var(--app-header-control-size); height: var(--app-header-control-size); }
-  .te-tabs { gap: 8px; margin-top: 0; }
+  .te-tabs { top: 4px; gap: 8px; margin-top: 0; }
   .te-tab { height: 30px; padding: 0 14px; font-size: 12px; }
   .te-tab-calendar { width: 15px; height: 15px; }
   .te-stat-card { min-height: 140px; margin-top: 28px; padding: 12px 16px; }

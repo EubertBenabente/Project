@@ -925,7 +925,13 @@ export default function Study() {
                     key={file.id}
                   >
                     <span
-                      className="study-library-file-icon"
+                      className={`study-library-file-icon ${
+                        file.fileName?.match(/\.pdf$/i)
+                          ? "pdf"
+                          : file.fileName?.match(/\.docx?$/i)
+                            ? "document"
+                            : ""
+                      }`}
                       aria-hidden="true"
                     >
                       {file.fileName?.split(".").pop()?.toUpperCase() || "FILE"}
