@@ -1,5 +1,5 @@
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../styles/auth.css'
 import {
@@ -23,6 +23,8 @@ export default function ResetPassword() {
   const [step, setStep] = useState(STEP.EMAIL)
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
+  const [codeExpiresAt, setCodeExpiresAt] = useState(null)
+  const [currentTime, setCurrentTime] = useState(() => Date.now())
   const codeInputRefs = useRef([])
 
   const [form, setForm] = useState({
@@ -36,6 +38,21 @@ export default function ResetPassword() {
     newPassword: false,
     confirm: false,
   })
+
+  useEffect(() => {
+    if (step !== STEP.CODE || codeExpiresAt === null) return undefined
+
+    const timerId = window.setInterval(() => {
+      setCurrentTime(Date.now())
+    }, 1000)
+
+    return () => window.clearInterval(timerId)
+  }, [step, codeExpiresAt])
+
+  const codeSecondsRemaining = codeExpiresAt === null
+    ? 0
+    : Math.max(0, Math.ceil((codeExpiresAt - currentTime) / 1000))
+  const codeTimerLabel = `${String(Math.floor(codeSecondsRemaining / 60)).padStart(2, '0')}:${String(codeSecondsRemaining % 60).padStart(2, '0')}`
 
   function togglePassword(field) {
     setVisiblePasswords((visible) => ({
@@ -121,6 +138,8 @@ export default function ResetPassword() {
       await requestPasswordReset(normalizedEmail)
 
       setEmail(normalizedEmail)
+      setCodeExpiresAt(Date.now() + 5 * 60 * 1000)
+      setCurrentTime(Date.now())
       setStep(STEP.CODE)
 
       feedback.success(
@@ -235,6 +254,8 @@ export default function ResetPassword() {
       await requestPasswordReset(email)
 
       setCode('')
+      setCodeExpiresAt(Date.now() + 5 * 60 * 1000)
+      setCurrentTime(Date.now())
 
       feedback.success(
         'Your request has been processed. Check your email for the code.'
@@ -358,6 +379,12 @@ export default function ResetPassword() {
               >
                 {loading ? 'Verifying...' : 'Verify code'}
               </button>
+
+              <p className="verification-code-timer" aria-live="off">
+                {codeSecondsRemaining > 0
+                  ? `Code expires in ${codeTimerLabel}`
+                  : 'Code expired. Request a new code.'}
+              </p>
 
               <button
                 type="button"

@@ -2200,44 +2200,6 @@ export default function TasksEvents({
       {/* HERO */}
 
       <div className="te-hero">
-        <div className="te-tabs">
-          {['pending','repeats','history','checklist'].map(t => (
-            <button
-              key={t}
-              className={`te-tab${tab === t ? ' active' : ''}`}
-              onClick={() => setTab(t)}
-            >
-              {t === 'pending' ? (
-                <svg
-                  className="te-tab-calendar"
-                  viewBox="0 0 16 16"
-                  aria-hidden="true"
-                >
-                  <rect
-                    x="2"
-                    y="3"
-                    width="12"
-                    height="11"
-                    rx="1.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                  />
-                  <path
-                    d="M5 2v3M11 2v3M2 6h12M5 8h1M8 8h1M11 8h1M5 11h1M8 11h1"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              ) : TAB_DATA[t].icon}
-
-              {TAB_DATA[t].label}
-            </button>
-          ))}
-        </div>
-
         <div className="te-hero-top">
           <div className="te-hero-title">
             <h2>Tasks &amp; Deadline Reminders</h2>
@@ -2334,6 +2296,44 @@ export default function TasksEvents({
       {/* CONTROLS */}
 
       <div className="te-controls">
+        <div className="te-tabs">
+          {['pending','repeats','history','checklist'].map(t => (
+            <button
+              key={t}
+              className={`te-tab${tab === t ? ' active' : ''}`}
+              onClick={() => setTab(t)}
+            >
+              {t === 'pending' ? (
+                <svg
+                  className="te-tab-calendar"
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="2"
+                    y="3"
+                    width="12"
+                    height="11"
+                    rx="1.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                  />
+                  <path
+                    d="M5 2v3M11 2v3M2 6h12M5 8h1M8 8h1M11 8h1M5 11h1M8 11h1"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              ) : TAB_DATA[t].icon}
+
+              {TAB_DATA[t].label}
+            </button>
+          ))}
+        </div>
+
         <div className="te-stat-card">
           <img className="te-stat-mascot" src={owlImage} alt="" />
 

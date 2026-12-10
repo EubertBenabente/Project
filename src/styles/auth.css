@@ -112,6 +112,12 @@
   font-weight: 600;
   text-align: center;
 }
+.verification-code-timer {
+  margin: -10px 0 0;
+  color: #6b6375;
+  font-size: 13px;
+  text-align: center;
+}
 .passwordInput { position: relative; }
 .passwordInput .input { padding-right: 48px; }
 .passwordToggle {
