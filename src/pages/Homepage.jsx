@@ -129,14 +129,32 @@ function getOrCreateGuestId() {
   return guestId
 }
 
-function readUserArray(userId, key) {
+function getTaskItemsStorageKey(userId) {
+  const id = String(userId)
+  const storageId = id.startsWith('guest-') ? id : `user_${id}`
+
+  return `skwela_${storageId}_te_items`
+}
+
+function readTaskItems(userId) {
   try {
-    const storageKey = getUserStorageKey(userId, key)
-    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]')
+    const taskStorageKey = getTaskItemsStorageKey(userId)
+    const legacyStorageKey = getUserStorageKey(userId, 'te_items')
+    const savedTasks = localStorage.getItem(taskStorageKey)
+    const legacyTasks = localStorage.getItem(legacyStorageKey)
+    const saved = JSON.parse(savedTasks ?? legacyTasks ?? '[]')
+
+    if (
+      savedTasks === null &&
+      legacyTasks !== null &&
+      Array.isArray(saved)
+    ) {
+      localStorage.setItem(taskStorageKey, JSON.stringify(saved))
+    }
 
     return Array.isArray(saved) ? saved : []
   } catch (error) {
-    console.error(`Could not read ${key}.`, error)
+    console.error('Could not read task items.', error)
     return []
   }
 }
@@ -480,7 +498,7 @@ export default function Homepage({ onStartupReady }) {
 
       setSetup(guestSetup)
 
-      setTasks(readUserArray(guestId, 'te_items'))
+      setTasks(readTaskItems(guestId))
       setScheduleClasses(readScheduleClasses(guestId))
 
       const savedStreak = localStorage.getItem(
@@ -562,7 +580,7 @@ export default function Homepage({ onStartupReady }) {
         setSetup(savedSetup)
 
         setTasks(
-          readUserArray(authenticatedUserId, 'te_items')
+          readTaskItems(authenticatedUserId)
         )
 
         setScheduleClasses(
@@ -639,10 +657,7 @@ export default function Homepage({ onStartupReady }) {
     }
 
     try {
-      const storageKey = getUserStorageKey(
-        userId,
-        'te_items'
-      )
+      const storageKey = getTaskItemsStorageKey(userId)
 
       localStorage.setItem(
         storageKey,
@@ -1168,7 +1183,7 @@ console.table(
   function refreshDashboardData() {
     if (!userId) return
 
-    setTasks(readUserArray(userId, 'te_items'))
+    setTasks(readTaskItems(userId))
     setScheduleClasses(readScheduleClasses(userId))
     setScheduleTime(new Date())
 

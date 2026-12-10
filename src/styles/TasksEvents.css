@@ -41,7 +41,7 @@
   top: 0;
   right: 0;
   left: 220px;
-  z-index: 20;
+  z-index: 30;
   height: var(--app-page-header-height);
   overflow: visible;
   padding: var(--app-header-content-top) var(--app-header-inline-padding) 0;
