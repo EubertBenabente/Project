@@ -27,7 +27,8 @@ namespace Skwela.API.Controllers
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IMemoryCache _cache;
 
-        private const string FrontendUrl = "http://localhost:5173";
+        private string FrontendUrl =>
+         _configuration["Frontend:Url"] ?? "http://localhost:5173";
 
         private static readonly TimeSpan AssignmentCacheDuration =
             TimeSpan.FromMinutes(3);

@@ -2,6 +2,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.IO;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
@@ -33,7 +34,8 @@ builder.Services.AddCors(options =>
                 "http://localhost:5174",
                 "http://127.0.0.1:5173",
                 "http://127.0.0.1:5174",
-                "https://mws79crr-5173.asse.devtunnels.ms"
+                "https://mws79crr-5173.asse.devtunnels.ms",
+                "https://skwelata.vercel.app"
             )
             .AllowAnyHeader()
             .AllowAnyMethod();
@@ -44,8 +46,19 @@ builder.Services.AddCors(options =>
 // DATA PROTECTION
 // ==========================================
 
+var dataProtectionKeysPath = Path.Combine(
+    builder.Environment.ContentRootPath,
+    "App_Data",
+    "DataProtection-Keys"
+);
+
+Directory.CreateDirectory(dataProtectionKeysPath);
+
 builder.Services.AddDataProtection()
-    .SetApplicationName("Skwela");
+    .SetApplicationName("Skwela")
+    .PersistKeysToFileSystem(
+        new DirectoryInfo(dataProtectionKeysPath)
+    );
 
 // ==========================================
 // CONTROLLERS

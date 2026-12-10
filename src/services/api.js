@@ -19,6 +19,7 @@ export function clearUserProfileCache() {
   profileRequests.clear();
 }
 
+
 // ==========================================
 // SHARED API REQUEST
 // ==========================================
@@ -124,6 +125,7 @@ export async function apiRequest(endpoint, options = {}) {
   }
 }
 
+
 // ==========================================
 // TEST BACKEND CONNECTION
 // ==========================================
@@ -131,6 +133,7 @@ export async function apiRequest(endpoint, options = {}) {
 export async function testConnection() {
   return await apiRequest("/api/test");
 }
+
 
 // ==========================================
 // USER PROFILE
@@ -179,6 +182,7 @@ export async function getUserProfile() {
   return await request;
 }
 
+
 // ==========================================
 // GOOGLE CLASSROOM
 // ==========================================
@@ -201,6 +205,7 @@ export async function disconnectGoogleClassroom() {
   });
 }
 
+
 // ==========================================
 // STUDY: GENERATE AI QUIZ
 // ==========================================
@@ -222,6 +227,7 @@ export async function generateAIStudyQuiz({
   });
 }
 
+
 // ==========================================
 // STUDY: GENERATE AI REVIEWER
 // ==========================================
@@ -235,6 +241,7 @@ export async function generateAIReviewer(sourceText) {
   });
 }
 
+
 // ==========================================
 // STUDY: GET UPLOADED FILES
 // ==========================================
@@ -242,6 +249,7 @@ export async function generateAIReviewer(sourceText) {
 export async function getStudyFiles() {
   return await apiRequest("/api/Study/files");
 }
+
 
 // ==========================================
 // STUDY: UPLOAD FILE
@@ -257,6 +265,7 @@ export async function uploadStudyFile(file) {
     body: formData,
   });
 }
+
 
 // ==========================================
 // STUDY: DOWNLOAD UPLOADED FILE
@@ -304,6 +313,7 @@ export async function downloadStudyFile(id) {
   return await response.blob();
 }
 
+
 // ==========================================
 // STUDY: DELETE UPLOADED FILE
 // ==========================================
@@ -317,6 +327,7 @@ export async function deleteStudyFile(id) {
   );
 }
 
+
 // ==========================================
 // STUDY: GET GENERATED REVIEWERS
 // ==========================================
@@ -324,6 +335,7 @@ export async function deleteStudyFile(id) {
 export async function getStudyReviewers() {
   return await apiRequest("/api/Study/reviewers");
 }
+
 
 // ==========================================
 // STUDY: SAVE GENERATED REVIEWER
@@ -335,6 +347,7 @@ export async function saveStudyReviewer(reviewer) {
     body: JSON.stringify(reviewer),
   });
 }
+
 
 // ==========================================
 // STUDY: DOWNLOAD GENERATED REVIEWER PDF
@@ -383,6 +396,7 @@ export async function downloadStudyReviewerPdf(id) {
   return await response.blob();
 }
 
+
 // ==========================================
 // STUDY: DELETE GENERATED REVIEWER
 // ==========================================
@@ -396,6 +410,7 @@ export async function deleteStudyReviewer(id) {
   );
 }
 
+
 // ==========================================
 // GWA: GET ALL SAVED RECORDS
 // ==========================================
@@ -403,6 +418,7 @@ export async function deleteStudyReviewer(id) {
 export async function getGwaRecords() {
   return await apiRequest("/api/Gwa");
 }
+
 
 // ==========================================
 // GWA: GET ONE SAVED RECORD
@@ -414,6 +430,7 @@ export async function getGwaRecord(id) {
   );
 }
 
+
 // ==========================================
 // GWA: SAVE A GWA RECORD
 // ==========================================
@@ -424,6 +441,7 @@ export async function saveGwaRecord(record) {
     body: JSON.stringify(record),
   });
 }
+
 
 // ==========================================
 // GWA: DELETE A GWA RECORD
@@ -437,6 +455,7 @@ export async function deleteGwaRecord(id) {
     }
   );
 }
+
 
 // ==========================================
 // GET CURRENT USER ID
