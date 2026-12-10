@@ -5,6 +5,7 @@ import { useFeedback } from '../components/feedback-context.js'
 import PageTransition from '../components/PageTransition.jsx'
 import { API_BASE_URL, getUserProfile } from '../services/api.js'
 import startImage from '../assets/start-transparent.png'
+import owlLogo from '../assets/owl-logo.png'
 import '../styles/Home.css'
 import Navbar, { ScheduleIcon } from '../components/navbar'
 import ClassReminderNotification from '../components/ClassReminderNotification'
@@ -1407,45 +1408,53 @@ console.table(
           ) : null}
 
           {activeNav !== 'home' && (
-            <div
-              style={{ position: 'relative' }}
-              ref={settingsRef}
-            >
-              <button
-                className="topbar-btn"
-                type="button"
-                aria-label="Settings"
-                aria-expanded={settingsOpen}
-                onClick={() => setSettingsOpen(open => !open)}
-                title="Settings"
+            ['study', 'gwa'].includes(activeNav) ? (
+              <img
+                className="topbar-settings-logo"
+                src={owlLogo}
+                alt="Eskwela Ta owl"
+              />
+            ) : (
+              <div
+                style={{ position: 'relative' }}
+                ref={settingsRef}
               >
-                <SettingsGearIcon />
-              </button>
+                <button
+                  className="topbar-btn"
+                  type="button"
+                  aria-label="Settings"
+                  aria-expanded={settingsOpen}
+                  onClick={() => setSettingsOpen(open => !open)}
+                  title="Settings"
+                >
+                  <SettingsGearIcon />
+                </button>
 
-              {settingsOpen && (
-                <div className="settings-dropdown">
-                  <button
-                    type="button"
-                    onClick={openSettings}
-                  >
-                    👤 &nbsp;Profile &amp; Settings
-                  </button>
+                {settingsOpen && (
+                  <div className="settings-dropdown">
+                    <button
+                      type="button"
+                      onClick={openSettings}
+                    >
+                      👤 &nbsp;Profile &amp; Settings
+                    </button>
 
-                  {!isGuest && (
-                    <>
-                      <hr />
-                      <button
-                        className="danger"
-                        type="button"
-                        onClick={handleLogout}
-                      >
-                        🚪 &nbsp;Sign out
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
+                    {!isGuest && (
+                      <>
+                        <hr />
+                        <button
+                          className="danger"
+                          type="button"
+                          onClick={handleLogout}
+                        >
+                          🚪 &nbsp;Sign out
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
           )}
         </div>
       </header>

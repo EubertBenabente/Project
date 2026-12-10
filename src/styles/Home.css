@@ -232,6 +232,11 @@
 }
 .topbar-btn:hover { background: #eef2f7; }
 .topbar-btn svg { width: var(--app-header-icon-size); height: var(--app-header-icon-size); fill: currentColor; }
+.topbar-settings-logo {
+  width: 37px;
+  height: 37px;
+  object-fit: contain;
+}
 
 .settings-dropdown button svg {
   width: 16px;

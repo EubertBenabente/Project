@@ -1,5 +1,5 @@
 import "../styles/loadingPage.css";
-import owlLogo from "../assets/owl-logo.png";
+import owlLogo from "../assets/owl-logo.webp";
 
 export default function LoadingPage({ exiting = false }) {
   return (
