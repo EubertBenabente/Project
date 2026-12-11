@@ -485,6 +485,7 @@
 @media (max-width: 600px) {
   .home-page.tasks-mode .home-content { margin-left: 0; }
   .home-page.tasks-mode .te-hero { left: 0; }
+  .home-page.tasks-mode .te-tabs { margin-top: 24px; }
   .te-empty { padding-top: 44px; }
 }
 
