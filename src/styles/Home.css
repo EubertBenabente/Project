@@ -927,8 +927,7 @@ html[data-theme="dark"] .schedule-import-error {
 
 @media (max-width: 600px) {
   body:has(.study-upload-overlay) .home-mobile-nav {
-    z-index: 301;
-    pointer-events: none;
+    display: none;
   }
 
   body:has(.gwa-modal-overlay) .home-mobile-nav {
